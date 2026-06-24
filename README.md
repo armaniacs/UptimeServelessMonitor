@@ -1,0 +1,2 @@
+# UptimeServelessMonitor
+Chrome拡張で動作するWebサービスの死活監視ツールです
