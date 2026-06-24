@@ -1,44 +1,88 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useMonitors } from '../composables/useMonitors'
+import { useHeartbeats } from '../composables/useHeartbeats'
 import MonitorCard from './MonitorCard.vue'
 import AddMonitorModal from './AddMonitorModal.vue'
+import ProbeLog from './ProbeLog.vue'
 
 const { monitors, loading, addMonitor, toggleActive, deleteMonitor } = useMonitors()
 const showAddModal = ref(false)
+const selectedId = ref<number | null>(null)
+
+const selectedMonitor = computed(() =>
+  monitors.value.find(m => m.id === selectedId.value) ?? null
+)
+
+function onSelect(id: number) {
+  selectedId.value = selectedId.value === id ? null : id
+}
+
+function onDelete(id: number) {
+  if (selectedId.value === id) selectedId.value = null
+  deleteMonitor(id)
+}
+
+// ProbeLog 用 heartbeats（選択中モニターのみ、選択変化にリアクティブ）
+const selectedIdRef = computed(() => selectedId.value ?? -1)
+const { heartbeats: selectedHeartbeats } = useHeartbeats(selectedIdRef)
 </script>
 
 <template>
-  <div class="space-y-4">
-    <div class="flex justify-between items-center">
-      <p v-if="!loading && monitors.length === 0" class="text-gray-500 text-sm">
-        監視対象がありません。最初の監視を追加してください。
-      </p>
-      <div v-else />
-      <button
-        class="px-4 py-2 bg-green-600 hover:bg-green-500 text-white rounded-lg text-sm font-medium transition"
-        @click="showAddModal = true"
-      >
-        + 監視を追加
-      </button>
+  <div class="flex gap-6 items-start">
+    <!-- 左カラム: モニター一覧 -->
+    <div class="flex-1 min-w-0 space-y-3">
+      <div class="flex justify-between items-center">
+        <p v-if="!loading && monitors.length === 0" class="text-gray-500 text-sm">
+          監視対象がありません。最初の監視を追加してください。
+        </p>
+        <div v-else />
+        <button
+          class="px-4 py-2 bg-green-600 hover:bg-green-500 text-white rounded-lg text-sm font-medium transition shrink-0"
+          @click="showAddModal = true"
+        >
+          + 監視を追加
+        </button>
+      </div>
+
+      <div v-if="loading" class="text-gray-500 text-sm">読み込み中...</div>
+
+      <div v-else class="space-y-3">
+        <MonitorCard
+          v-for="monitor in monitors"
+          :key="monitor.id"
+          :monitor="monitor"
+          :selected="monitor.id === selectedId"
+          @select="onSelect"
+          @toggle="toggleActive"
+          @delete="onDelete"
+        />
+      </div>
     </div>
 
-    <div v-if="loading" class="text-gray-500 text-sm">読み込み中...</div>
-
-    <div v-else class="space-y-4">
-      <MonitorCard
-        v-for="monitor in monitors"
-        :key="monitor.id"
-        :monitor="monitor"
-        @toggle="toggleActive"
-        @delete="deleteMonitor"
+    <!-- 右カラム: Probe Log -->
+    <div
+      v-if="selectedMonitor"
+      class="w-80 shrink-0 bg-gray-900 rounded-xl p-4 h-[480px] sticky top-6"
+    >
+      <ProbeLog
+        :heartbeats="selectedHeartbeats"
+        :monitor-name="selectedMonitor.name"
+        :monitor-type="selectedMonitor.type"
       />
     </div>
-
-    <AddMonitorModal
-      v-if="showAddModal"
-      @add="addMonitor"
-      @close="showAddModal = false"
-    />
+    <div
+      v-else-if="!loading && monitors.length > 0"
+      class="w-80 shrink-0 bg-gray-900/40 rounded-xl p-4 h-[480px] sticky top-6
+             flex items-center justify-center border border-dashed border-gray-800"
+    >
+      <p class="text-xs text-gray-600 text-center">モニターをクリックして<br/>Probe Logを表示</p>
+    </div>
   </div>
+
+  <AddMonitorModal
+    v-if="showAddModal"
+    @add="addMonitor"
+    @close="showAddModal = false"
+  />
 </template>

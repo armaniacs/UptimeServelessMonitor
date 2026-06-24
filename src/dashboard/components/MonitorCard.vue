@@ -7,11 +7,13 @@ import ResponseTimeChart from './ResponseTimeChart.vue'
 
 const props = defineProps<{
   monitor: Monitor
+  selected?: boolean
 }>()
 
 const emit = defineEmits<{
   toggle: [id: number, active: boolean]
   delete: [id: number]
+  select: [id: number]
 }>()
 
 const { heartbeats } = useHeartbeats(props.monitor.id!)
@@ -28,7 +30,11 @@ const latestPing = computed(() =>
 </script>
 
 <template>
-  <div class="bg-gray-900 rounded-xl p-5">
+  <div
+    class="rounded-xl p-5 cursor-pointer transition-colors"
+    :class="selected ? 'bg-gray-800 ring-1 ring-gray-600' : 'bg-gray-900 hover:bg-gray-850'"
+    @click="emit('select', monitor.id!)"
+  >
     <div class="flex items-center justify-between">
       <div class="flex items-center gap-3">
         <span
@@ -45,13 +51,12 @@ const latestPing = computed(() =>
         </div>
       </div>
 
-      <div class="flex items-center gap-3 shrink-0">
+      <div class="flex items-center gap-3 shrink-0" @click.stop>
         <span v-if="latestPing !== null" class="text-sm text-gray-400">{{ latestPing }}ms</span>
         <span class="text-xs px-2 py-0.5 rounded bg-gray-800 text-gray-400 uppercase">
           {{ monitor.type }}
         </span>
 
-        <!-- ON/OFF トグル -->
         <label class="relative inline-flex items-center cursor-pointer">
           <input
             type="checkbox"
@@ -75,6 +80,7 @@ const latestPing = computed(() =>
         </button>
       </div>
     </div>
+
     <div class="mt-4">
       <HeartbeatBar :heartbeats="heartbeats" />
       <ResponseTimeChart :heartbeats="heartbeats" />
