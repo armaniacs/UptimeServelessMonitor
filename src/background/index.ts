@@ -1,6 +1,7 @@
 import { db } from '@/db'
 import { checkHttp, checkDns } from './monitor'
 import { checkWithRetry } from './retry'
+import { sendReport } from './reporter'
 import type { Monitor, AppSettings } from '@/shared/types'
 import { DEFAULT_SETTINGS } from '@/shared/types'
 
@@ -39,15 +40,20 @@ async function runMonitor(monitor: Monitor, settings: AppSettings): Promise<void
 
   const result = await checkWithRetry(checker, MAX_ATTEMPTS, RETRY_DELAY_MS)
 
-  await db.heartbeats.add({
+  const heartbeat = {
     monitor_id: monitor.id!,
     status: result.status,
     ping_ms: result.ping_ms,
     message: result.message,
     time: now,
-  })
+  }
+  await db.heartbeats.add(heartbeat)
 
   await notifyIfChanged(monitor, result.status)
+
+  if (settings.ush) {
+    await sendReport(settings.ush, monitor, heartbeat, 'usm')
+  }
 }
 
 async function notifyIfChanged(monitor: Monitor, newStatus: 0 | 1): Promise<void> {

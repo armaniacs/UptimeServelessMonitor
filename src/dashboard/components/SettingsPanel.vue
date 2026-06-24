@@ -1,0 +1,114 @@
+<script setup lang="ts">
+import { ref, onMounted } from 'vue'
+import type { AppSettings } from '@/shared/types'
+import { DEFAULT_SETTINGS } from '@/shared/types'
+
+const emit = defineEmits<{ close: [] }>()
+
+const settings = ref<AppSettings>({ ...DEFAULT_SETTINGS })
+const ushEndpoint = ref('')
+const ushApiKey = ref('')
+const saved = ref(false)
+
+onMounted(() => {
+  chrome.storage.local.get('settings', result => {
+    const s = result['settings'] as AppSettings | undefined
+    if (s) {
+      settings.value = { ...DEFAULT_SETTINGS, ...s }
+      if (s.ush) {
+        ushEndpoint.value = s.ush.endpoint
+        ushApiKey.value = s.ush.api_key
+      }
+    }
+  })
+})
+
+function save() {
+  const toSave: AppSettings = {
+    doh_enabled: settings.value.doh_enabled,
+    doh_provider: settings.value.doh_provider,
+  }
+  if (ushEndpoint.value.trim() && ushApiKey.value.trim()) {
+    toSave.ush = { endpoint: ushEndpoint.value.trim(), api_key: ushApiKey.value.trim() }
+  }
+  chrome.storage.local.set({ settings: toSave })
+  saved.value = true
+  setTimeout(() => { saved.value = false }, 2000)
+}
+
+async function clearAllData() {
+  if (!confirm('全データを削除しますか？この操作は元に戻せません。')) return
+  const { db } = await import('@/db')
+  await db.heartbeats.clear()
+  await db.monitors.clear()
+  chrome.storage.local.clear()
+  emit('close')
+}
+</script>
+
+<template>
+  <div class="bg-gray-900 rounded-xl p-6 space-y-6">
+    <div class="flex items-center justify-between">
+      <h2 class="text-lg font-semibold text-white">設定</h2>
+      <button class="text-gray-400 hover:text-white transition" @click="emit('close')">✕</button>
+    </div>
+
+    <!-- DoH設定 -->
+    <section class="space-y-3">
+      <h3 class="text-sm font-medium text-gray-300">DNS over HTTPS</h3>
+      <div class="flex items-center gap-3">
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input type="checkbox" class="sr-only peer" v-model="settings.doh_enabled" />
+          <div
+            class="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:bg-green-600
+                   after:content-[''] after:absolute after:top-0.5 after:left-0.5
+                   after:bg-white after:rounded-full after:h-4 after:w-4
+                   after:transition-all peer-checked:after:translate-x-4"
+          />
+        </label>
+        <span class="text-sm text-gray-400">DoH を有効にする</span>
+      </div>
+      <input
+        v-if="settings.doh_enabled"
+        v-model="settings.doh_provider"
+        placeholder="https://cloudflare-dns.com/dns-query"
+        class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
+      />
+    </section>
+
+    <!-- USH連携 -->
+    <section class="space-y-3">
+      <h3 class="text-sm font-medium text-gray-300">USH 連携（オプション）</h3>
+      <input
+        v-model="ushEndpoint"
+        placeholder="https://your.ush.example.com"
+        class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
+      />
+      <input
+        v-model="ushApiKey"
+        type="password"
+        placeholder="API Key"
+        class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
+      />
+    </section>
+
+    <button
+      class="w-full py-2 bg-green-600 hover:bg-green-500 text-white rounded-lg text-sm font-medium transition"
+      @click="save"
+    >
+      {{ saved ? '保存しました ✓' : '設定を保存' }}
+    </button>
+
+    <!-- データ削除 -->
+    <section class="space-y-2 border-t border-gray-800 pt-4">
+      <h3 class="text-sm font-medium text-red-400">データ削除</h3>
+      <p class="text-xs text-gray-500">全ての監視設定と計測データをローカルから削除します。</p>
+      <button
+        class="px-4 py-2 bg-red-900 hover:bg-red-800 text-red-200 rounded-lg text-sm transition"
+        @click="clearAllData"
+      >
+        全データを削除
+      </button>
+    </section>
+  </div>
+</template>
