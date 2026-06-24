@@ -1,9 +1,12 @@
 import { db } from '@/db'
 import { checkHttp } from './monitor'
+import { checkWithRetry } from './retry'
 import type { Monitor, AppSettings } from '@/shared/types'
 import { DEFAULT_SETTINGS } from '@/shared/types'
 
 const ALARM_NAME = 'usm-tick'
+const MAX_ATTEMPTS = 3
+const RETRY_DELAY_MS = 5_000
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create(ALARM_NAME, { periodInMinutes: 1 })
@@ -22,7 +25,8 @@ async function runMonitoringCycle(): Promise<void> {
 
 async function runMonitor(monitor: Monitor, _settings: AppSettings): Promise<void> {
   const now = Date.now()
-  const result = await checkHttp(monitor.url, 10_000)
+  const checker = () => checkHttp(monitor.url, 10_000)
+  const result = await checkWithRetry(checker, MAX_ATTEMPTS, RETRY_DELAY_MS)
 
   await db.heartbeats.add({
     monitor_id: monitor.id!,
