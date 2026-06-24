@@ -14,6 +14,8 @@ export function useMonitors() {
   async function addMonitor(monitor: Omit<Monitor, 'id'>) {
     await db.monitors.add(monitor)
     await load()
+    // 追加直後に即時チェックをリクエスト
+    chrome.runtime.sendMessage({ type: 'run-now' }).catch(() => {})
   }
 
   async function updateMonitor(id: number, changes: Partial<Monitor>) {

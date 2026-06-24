@@ -9,17 +9,19 @@ import { DEFAULT_SETTINGS } from '@/shared/types'
 const ALARM_NAME = 'usm-tick'
 const MAX_ATTEMPTS = 3
 const RETRY_DELAY_MS = 5_000
+const COOLDOWN_MS = 30_000
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create(ALARM_NAME, { periodInMinutes: 1 })
 })
 
-// 再読み込み時もアラームを確実に作成する
+// 再読み込み・Chrome起動・suspend復帰時に即時実行（30秒クールダウン）
 chrome.alarms.get(ALARM_NAME, alarm => {
   if (!alarm) {
     chrome.alarms.create(ALARM_NAME, { periodInMinutes: 1 })
   }
 })
+runIfCooledDown()
 
 chrome.action.onClicked.addListener(() => {
   const url = chrome.runtime.getURL('src/dashboard/index.html')
@@ -38,7 +40,21 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   await runMonitoringCycle()
 })
 
+// ダッシュボードからの即時実行リクエスト（新規モニター登録時など）
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg?.type === 'run-now') {
+    void runMonitoringCycle()
+  }
+})
+
+async function runIfCooledDown(): Promise<void> {
+  const { lastRunAt } = await chrome.storage.session.get('lastRunAt') as { lastRunAt?: number }
+  if (lastRunAt && Date.now() - lastRunAt < COOLDOWN_MS) return
+  await runMonitoringCycle()
+}
+
 async function runMonitoringCycle(): Promise<void> {
+  await chrome.storage.session.set({ lastRunAt: Date.now() })
   const monitors = await db.monitors.filter(m => m.active === true).toArray()
   const settings = await getSettings()
   await Promise.allSettled(monitors.map(m => runMonitor(m, settings)))
