@@ -1,4 +1,5 @@
 import { db } from '@/db'
+import { pruneHeartbeats } from '@/db/cleanup'
 import { checkHttp, checkDns } from './monitor'
 import { checkWithRetry } from './retry'
 import { sendReport } from './reporter'
@@ -22,6 +23,7 @@ async function runMonitoringCycle(): Promise<void> {
   const monitors = await db.monitors.where('active').equals(1).toArray()
   const settings = await getSettings()
   await Promise.allSettled(monitors.map(m => runMonitor(m, settings)))
+  await pruneHeartbeats(db)
 }
 
 async function runMonitor(monitor: Monitor, settings: AppSettings): Promise<void> {
