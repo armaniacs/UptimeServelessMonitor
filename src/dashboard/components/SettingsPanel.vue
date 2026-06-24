@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import type { AppSettings } from '@/shared/types'
+import type { AppSettings, UshConfig } from '@/shared/types'
 import { DEFAULT_SETTINGS } from '@/shared/types'
+import { buildExportJson } from '@/shared/export'
 
 const emit = defineEmits<{ close: [] }>()
 
@@ -34,6 +35,23 @@ function save() {
   chrome.storage.local.set({ settings: toSave })
   saved.value = true
   setTimeout(() => { saved.value = false }, 2000)
+}
+
+async function exportForUsp() {
+  const { db } = await import('@/db')
+  const monitors = await db.monitors.toArray()
+  const ushConf: UshConfig | undefined =
+    ushEndpoint.value.trim() && ushApiKey.value.trim()
+      ? { endpoint: ushEndpoint.value.trim(), api_key: ushApiKey.value.trim() }
+      : undefined
+  const data = buildExportJson(monitors, ushConf)
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'usm-config.json'
+  a.click()
+  URL.revokeObjectURL(url)
 }
 
 async function clearAllData() {
@@ -98,6 +116,18 @@ async function clearAllData() {
     >
       {{ saved ? '保存しました ✓' : '設定を保存' }}
     </button>
+
+    <!-- USPエクスポート -->
+    <section class="space-y-2">
+      <h3 class="text-sm font-medium text-gray-300">USP 用設定エクスポート</h3>
+      <p class="text-xs text-gray-500">監視設定をJSONファイルとしてエクスポートし、USPに引き渡せます。</p>
+      <button
+        class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg text-sm transition"
+        @click="exportForUsp"
+      >
+        usm-config.json をダウンロード
+      </button>
+    </section>
 
     <!-- データ削除 -->
     <section class="space-y-2 border-t border-gray-800 pt-4">
