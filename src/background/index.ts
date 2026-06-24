@@ -14,6 +14,13 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create(ALARM_NAME, { periodInMinutes: 1 })
 })
 
+// 再読み込み時もアラームを確実に作成する
+chrome.alarms.get(ALARM_NAME, alarm => {
+  if (!alarm) {
+    chrome.alarms.create(ALARM_NAME, { periodInMinutes: 1 })
+  }
+})
+
 chrome.action.onClicked.addListener(() => {
   const url = chrome.runtime.getURL('src/dashboard/index.html')
   chrome.tabs.query({ url }, tabs => {
@@ -32,7 +39,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 })
 
 async function runMonitoringCycle(): Promise<void> {
-  const monitors = await db.monitors.where('active').equals(1).toArray()
+  const monitors = await db.monitors.filter(m => m.active === true).toArray()
   const settings = await getSettings()
   await Promise.allSettled(monitors.map(m => runMonitor(m, settings)))
   await pruneHeartbeats(db)
