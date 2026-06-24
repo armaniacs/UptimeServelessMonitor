@@ -1,0 +1,21 @@
+import { defineConfig } from 'vite'
+import { crx } from '@crxjs/vite-plugin'
+import vue from '@vitejs/plugin-vue'
+import tailwindcss from '@tailwindcss/vite'
+import manifest from './manifest.json'
+import path from 'path'
+
+export default defineConfig({
+  plugins: [
+    vue(),
+    tailwindcss(),
+    crx({ manifest }),
+  ],
+  resolve: {
+    alias: { '@': path.resolve(__dirname, 'src') },
+  },
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./tests/setup.ts'],
+  },
+})

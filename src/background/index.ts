@@ -1,0 +1,69 @@
+import { db } from '@/db'
+import { checkHttp } from './monitor'
+import type { Monitor, AppSettings } from '@/shared/types'
+import { DEFAULT_SETTINGS } from '@/shared/types'
+
+const ALARM_NAME = 'usm-tick'
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.alarms.create(ALARM_NAME, { periodInMinutes: 1 })
+})
+
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name !== ALARM_NAME) return
+  await runMonitoringCycle()
+})
+
+async function runMonitoringCycle(): Promise<void> {
+  const monitors = await db.monitors.where('active').equals(1).toArray()
+  const settings = await getSettings()
+  await Promise.allSettled(monitors.map(m => runMonitor(m, settings)))
+}
+
+async function runMonitor(monitor: Monitor, _settings: AppSettings): Promise<void> {
+  const now = Date.now()
+  const result = await checkHttp(monitor.url, 10_000)
+
+  await db.heartbeats.add({
+    monitor_id: monitor.id!,
+    status: result.status,
+    ping_ms: result.ping_ms,
+    message: result.message,
+    time: now,
+  })
+
+  await notifyIfChanged(monitor, result.status)
+}
+
+async function notifyIfChanged(monitor: Monitor, newStatus: 0 | 1): Promise<void> {
+  const recent = await db.heartbeats
+    .where('monitor_id')
+    .equals(monitor.id!)
+    .reverse()
+    .limit(2)
+    .toArray()
+
+  if (recent.length < 2) return
+  const prevStatus = recent[1].status
+  if (prevStatus === newStatus) return
+
+  const title =
+    newStatus === 1
+      ? `✅ ${monitor.name} が復旧しました`
+      : `🔴 ${monitor.name} がダウンしました`
+
+  chrome.notifications.create({
+    type: 'basic',
+    iconUrl: 'icons/icon48.png',
+    title,
+    message: monitor.url,
+  })
+}
+
+async function getSettings(): Promise<AppSettings> {
+  return new Promise(resolve => {
+    chrome.storage.local.get('settings', result => {
+      resolve({ ...DEFAULT_SETTINGS, ...(result['settings'] ?? {}) })
+    })
+  })
+}
