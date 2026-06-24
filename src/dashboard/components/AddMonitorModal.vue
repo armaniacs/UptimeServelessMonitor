@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import type { Monitor } from '@/shared/types'
+import { ref, computed } from 'vue'
+import type { Monitor, MonitorType } from '@/shared/types'
 
 const emit = defineEmits<{
   add: [monitor: Omit<Monitor, 'id'>]
@@ -8,10 +8,15 @@ const emit = defineEmits<{
 }>()
 
 const name = ref('')
+const type = ref<MonitorType>('http')
 const url = ref('')
 const interval = ref(60)
 const hashMode = ref<'path' | 'fqdn' | 'domain'>('path')
 const error = ref('')
+
+const placeholder = computed(() =>
+  type.value === 'dns' ? 'example.com' : 'https://example.com'
+)
 
 function submit() {
   error.value = ''
@@ -21,7 +26,7 @@ function submit() {
   }
   emit('add', {
     name: name.value.trim(),
-    type: 'http',
+    type: type.value,
     url: url.value.trim(),
     hash_mode: hashMode.value,
     interval_sec: interval.value,
@@ -45,9 +50,23 @@ function submit() {
           placeholder="表示名"
           class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
         />
+
+        <!-- タイプ選択 -->
+        <div class="flex gap-2">
+          <button
+            v-for="t in (['http', 'dns'] as MonitorType[])"
+            :key="t"
+            class="flex-1 py-2 rounded-lg text-sm font-medium transition"
+            :class="type === t ? 'bg-green-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white'"
+            @click="type = t"
+          >
+            {{ t.toUpperCase() }}
+          </button>
+        </div>
+
         <input
           v-model="url"
-          placeholder="https://example.com"
+          :placeholder="placeholder"
           class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
         />
         <div class="flex gap-2 items-center">

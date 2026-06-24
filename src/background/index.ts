@@ -1,5 +1,5 @@
 import { db } from '@/db'
-import { checkHttp } from './monitor'
+import { checkHttp, checkDns } from './monitor'
 import { checkWithRetry } from './retry'
 import type { Monitor, AppSettings } from '@/shared/types'
 import { DEFAULT_SETTINGS } from '@/shared/types'
@@ -23,9 +23,20 @@ async function runMonitoringCycle(): Promise<void> {
   await Promise.allSettled(monitors.map(m => runMonitor(m, settings)))
 }
 
-async function runMonitor(monitor: Monitor, _settings: AppSettings): Promise<void> {
+async function runMonitor(monitor: Monitor, settings: AppSettings): Promise<void> {
   const now = Date.now()
-  const checker = () => checkHttp(monitor.url, 10_000)
+
+  let checker: () => ReturnType<typeof checkHttp>
+  if (monitor.type === 'dns') {
+    if (!settings.doh_enabled) {
+      await db.heartbeats.add({ monitor_id: monitor.id!, status: 0, ping_ms: 0, message: 'DoH disabled', time: now })
+      return
+    }
+    checker = () => checkDns(monitor.url, settings.doh_provider, 5_000)
+  } else {
+    checker = () => checkHttp(monitor.url, 10_000)
+  }
+
   const result = await checkWithRetry(checker, MAX_ATTEMPTS, RETRY_DELAY_MS)
 
   await db.heartbeats.add({
