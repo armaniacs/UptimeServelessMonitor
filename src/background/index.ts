@@ -14,6 +14,18 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create(ALARM_NAME, { periodInMinutes: 1 })
 })
 
+chrome.action.onClicked.addListener(() => {
+  const url = chrome.runtime.getURL('src/dashboard/index.html')
+  chrome.tabs.query({ url }, tabs => {
+    if (tabs.length > 0 && tabs[0].id != null) {
+      chrome.tabs.update(tabs[0].id, { active: true })
+      chrome.windows.update(tabs[0].windowId!, { focused: true })
+    } else {
+      chrome.tabs.create({ url })
+    }
+  })
+})
+
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name !== ALARM_NAME) return
   await runMonitoringCycle()

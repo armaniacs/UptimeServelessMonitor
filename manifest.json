@@ -14,9 +14,14 @@
     "type": "module"
   },
   "action": {
-    "default_title": "Uptime Serverless Monitor",
-    "default_popup": "src/dashboard/index.html"
+    "default_title": "Uptime Serverless Monitor"
   },
+  "web_accessible_resources": [
+    {
+      "resources": ["src/dashboard/index.html"],
+      "matches": ["<all_urls>"]
+    }
+  ],
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
