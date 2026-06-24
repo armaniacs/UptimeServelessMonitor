@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { Monitor } from '@/shared/types'
 import { useHeartbeats } from '../composables/useHeartbeats'
 import HeartbeatBar from './HeartbeatBar.vue'
+import ResponseTimeChart from './ResponseTimeChart.vue'
 
 const props = defineProps<{
   monitor: Monitor
@@ -76,6 +77,7 @@ const latestPing = computed(() =>
     </div>
     <div class="mt-4">
       <HeartbeatBar :heartbeats="heartbeats" />
+      <ResponseTimeChart :heartbeats="heartbeats" />
     </div>
   </div>
 </template>
