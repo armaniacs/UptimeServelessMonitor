@@ -77,7 +77,11 @@ async function runMonitor(monitor: Monitor, settings: AppSettings): Promise<void
     checker = () => checkHttp(monitor.url, 10_000)
   }
 
-  const result = await checkWithRetry(checker, MAX_ATTEMPTS, RETRY_DELAY_MS)
+  let result = await checkWithRetry(checker, MAX_ATTEMPTS, RETRY_DELAY_MS)
+
+  if (result.status === 1 && monitor.max_response_ms && monitor.max_response_ms > 0 && result.ping_ms > monitor.max_response_ms) {
+    result = { status: 0, ping_ms: result.ping_ms, message: `response too slow: ${result.ping_ms}ms > ${monitor.max_response_ms}ms` }
+  }
 
   const heartbeat = {
     monitor_id: monitor.id!,

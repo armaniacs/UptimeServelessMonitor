@@ -9,6 +9,7 @@ export interface Monitor {
   hash_mode: HashMode
   interval_sec: number
   active: boolean
+  max_response_ms?: number  // 0 or undefined = 無制限
 }
 
 export interface Heartbeat {
