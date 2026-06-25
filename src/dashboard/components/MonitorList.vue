@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import type { Monitor } from '@/shared/types'
 import { useMonitors } from '../composables/useMonitors'
 import { useHeartbeats } from '../composables/useHeartbeats'
 import MonitorCard from './MonitorCard.vue'
 import AddMonitorModal from './AddMonitorModal.vue'
 import ProbeLog from './ProbeLog.vue'
 
-const { monitors, loading, addMonitor, toggleActive, deleteMonitor } = useMonitors()
+const { monitors, loading, addMonitor, updateMonitor, toggleActive, deleteMonitor } = useMonitors()
 const showAddModal = ref(false)
+const editingMonitor = ref<Monitor | null>(null)
 const selectedId = ref<number | null>(null)
 
 const selectedMonitor = computed(() =>
@@ -21,6 +23,15 @@ function onSelect(id: number) {
 function onDelete(id: number) {
   if (selectedId.value === id) selectedId.value = null
   deleteMonitor(id)
+}
+
+function onEdit(id: number) {
+  editingMonitor.value = monitors.value.find(m => m.id === id) ?? null
+}
+
+async function onUpdate(id: number, changes: Partial<Monitor>) {
+  await updateMonitor(id, changes)
+  chrome.runtime.sendMessage({ type: 'run-now' }).catch(() => {})
 }
 
 // ProbeLog 用 heartbeats（選択中モニターのみ、選択変化にリアクティブ）
@@ -56,6 +67,7 @@ const { heartbeats: selectedHeartbeats } = useHeartbeats(selectedIdRef)
           @select="onSelect"
           @toggle="toggleActive"
           @delete="onDelete"
+          @edit="onEdit"
         />
       </div>
     </div>
@@ -84,5 +96,11 @@ const { heartbeats: selectedHeartbeats } = useHeartbeats(selectedIdRef)
     v-if="showAddModal"
     @add="addMonitor"
     @close="showAddModal = false"
+  />
+  <AddMonitorModal
+    v-if="editingMonitor"
+    :initial="editingMonitor"
+    @update="onUpdate"
+    @close="editingMonitor = null"
   />
 </template>

@@ -14,6 +14,7 @@ const emit = defineEmits<{
   toggle: [id: number, active: boolean]
   delete: [id: number]
   select: [id: number]
+  edit: [id: number]
 }>()
 
 const { heartbeats } = useHeartbeats(props.monitor.id!)
@@ -73,7 +74,15 @@ const latestPing = computed(() =>
         </label>
 
         <button
+          class="text-gray-600 hover:text-blue-400 transition text-sm"
+          title="編集"
+          @click="emit('edit', monitor.id!)"
+        >
+          ✎
+        </button>
+        <button
           class="text-gray-600 hover:text-red-400 transition text-sm"
+          title="削除"
           @click="emit('delete', monitor.id!)"
         >
           ✕

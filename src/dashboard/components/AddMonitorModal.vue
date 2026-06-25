@@ -2,16 +2,23 @@
 import { ref, computed } from 'vue'
 import type { Monitor, MonitorType } from '@/shared/types'
 
+const props = defineProps<{
+  initial?: Monitor
+}>()
+
 const emit = defineEmits<{
   add: [monitor: Omit<Monitor, 'id'>]
+  update: [id: number, changes: Partial<Monitor>]
   close: []
 }>()
 
-const name = ref('')
-const type = ref<MonitorType>('http')
-const url = ref('')
-const interval = ref(60)
-const hashMode = ref<'path' | 'fqdn' | 'domain'>('path')
+const isEdit = computed(() => !!props.initial?.id)
+
+const name = ref(props.initial?.name ?? '')
+const type = ref<MonitorType>(props.initial?.type ?? 'http')
+const url = ref(props.initial?.url ?? '')
+const interval = ref(props.initial?.interval_sec ?? 60)
+const hashMode = ref<'path' | 'fqdn' | 'domain'>(props.initial?.hash_mode ?? 'path')
 const error = ref('')
 
 const placeholder = computed(() =>
@@ -24,14 +31,19 @@ function submit() {
     error.value = '表示名とURLは必須です'
     return
   }
-  emit('add', {
+  const data: Omit<Monitor, 'id'> = {
     name: name.value.trim(),
     type: type.value,
     url: url.value.trim(),
     hash_mode: hashMode.value,
     interval_sec: interval.value,
-    active: true,
-  })
+    active: props.initial?.active ?? true,
+  }
+  if (isEdit.value) {
+    emit('update', props.initial!.id!, data)
+  } else {
+    emit('add', data)
+  }
   emit('close')
 }
 </script>
@@ -42,7 +54,7 @@ function submit() {
     @click.self="emit('close')"
   >
     <div class="bg-gray-900 rounded-xl p-6 w-full max-w-md space-y-4">
-      <h2 class="text-lg font-semibold text-white">監視を追加</h2>
+      <h2 class="text-lg font-semibold text-white">{{ isEdit ? '監視を編集' : '監視を追加' }}</h2>
 
       <div class="space-y-3">
         <input
@@ -51,8 +63,7 @@ function submit() {
           class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
         />
 
-        <!-- タイプ選択 -->
-        <div class="flex gap-2">
+        <div class="flex gap-2 flex-wrap">
           <button
             v-for="t in (['http', 'dns'] as MonitorType[])"
             :key="t"
@@ -104,7 +115,7 @@ function submit() {
           class="px-4 py-2 rounded-lg text-sm bg-green-600 text-white hover:bg-green-500 transition"
           @click="submit"
         >
-          追加
+          {{ isEdit ? '保存' : '追加' }}
         </button>
       </div>
     </div>
