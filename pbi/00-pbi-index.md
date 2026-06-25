@@ -27,48 +27,46 @@
 | 06 | [feat-ush-reporting](2026-06-24-06-feat-ush-reporting.md) | USH連携レポート（SHA-256匿名送信） | ✅ | — |
 | 07 | [feat-usp-export](2026-06-24-07-feat-usp-export.md) | USP設定エクスポート（usm-config.json） | ✅ | — |
 | 08 | [feat-data-retention](2026-06-24-08-feat-data-retention.md) | データ保持自動管理（90日/100,000件） | ✅ | — |
-| 09 | [feat-monitor-stats-summary](2026-06-25-09-feat-monitor-stats-summary.md) | 統計サマリー（Ping/稼働率 24h/30d/90d） | 🔨 | — |
-| 10 | [feat-keyword-json-monitor](2026-06-26-10-feat-keyword-json-monitor.md) | Keyword / JSON Query / keyword_absent監視 | 📋 | ⭐⭐ |
+| 09 | [feat-monitor-stats-summary](2026-06-25-09-feat-monitor-stats-summary.md) | 統計サマリー（Ping/稼働率 24h/30d/90d） | ✅ | — |
+| 10 | [feat-keyword-json-monitor](2026-06-26-10-feat-keyword-json-monitor.md) | Keyword / JSON Query / keyword_absent監視 | ✅ | ⭐⭐ |
 | 11 | [spike-ssl-cert-expiry](2026-06-26-11-spike-ssl-cert-expiry.md) | SSL証明書有効期限監視（スパイク調査） | 🔬 | ⭐⭐⭐ |
-| 12 | [feat-tcp-port-monitor](2026-06-26-12-feat-tcp-port-monitor.md) | TCP Port監視 | 📋 | ⭐ |
+| 12 | [feat-tcp-port-monitor](2026-06-26-12-feat-tcp-port-monitor.md) | TCP Port監視 | ✅ | ⭐ |
 | 13 | [feat-push-heartbeat-monitor](2026-06-26-13-feat-push-heartbeat-monitor.md) | Push型監視（Dead Man's Switch） | 📋 | ⭐⭐⭐ |
-| 14 | [feat-monitor-edit](2026-06-26-14-feat-monitor-edit.md) | モニター編集UI | 📋 | ⭐ |
-| 15 | [feat-notification-customize](2026-06-26-15-feat-notification-customize.md) | 通知カスタマイズ（再通知間隔・回復通知） | 📋 | ⭐⭐ |
+| 14 | [feat-monitor-edit](2026-06-26-14-feat-monitor-edit.md) | モニター編集UI | ✅ | ⭐ |
+| 15 | [feat-notification-customize](2026-06-26-15-feat-notification-customize.md) | 通知カスタマイズ（再通知間隔・回復通知） | ✅ | ⭐⭐ |
 | 16 | [feat-status-page](2026-06-26-16-feat-status-page.md) | ローカルステータスページ | 📋 | ⭐⭐ |
 | 17 | [feat-maintenance-window](2026-06-26-17-feat-maintenance-window.md) | メンテナンス期間設定 | 📋 | ⭐⭐⭐ |
 | 18 | [feat-monitor-tags](2026-06-26-18-feat-monitor-tags.md) | タグ・グルーピング | 📋 | ⭐⭐ |
-| 19 | [feat-response-time-threshold](2026-06-26-19-feat-response-time-threshold.md) | レスポンスタイム閾値アラート | 📋 | ⭐ |
-| 20 | [feat-usp-import](2026-06-26-20-feat-usp-import.md) | USPインポート（設定の一括復元） | 📋 | ⭐⭐ |
-| 21 | [feat-badge-display](2026-06-26-21-feat-badge-display.md) | 拡張アイコンバッジ（DOWN件数表示） | 📋 | ⭐ |
-| 22 | [feat-websocket-monitor](2026-06-26-22-feat-websocket-monitor.md) | WebSocket監視 | 📋 | ⭐⭐ |
+| 19 | [feat-response-time-threshold](2026-06-26-19-feat-response-time-threshold.md) | レスポンスタイム閾値アラート | ✅ | ⭐ |
+| 20 | [feat-usp-import](2026-06-26-20-feat-usp-import.md) | USPインポート（設定の一括復元） | ✅ | ⭐⭐ |
+| 21 | [feat-badge-display](2026-06-26-21-feat-badge-display.md) | 拡張アイコンバッジ（DOWN件数表示） | ✅ | ⭐ |
+| 22 | [feat-websocket-monitor](2026-06-26-22-feat-websocket-monitor.md) | WebSocket監視 | ✅ | ⭐⭐ |
 
 **難易度: ⭐=小（〜半日）、⭐⭐=中（1日）、⭐⭐⭐=大（2日以上 or 不確実性あり）**
 
 ---
 
-## 推奨実装順序
+## 進捗サマリー
 
-### 今すぐ着手（価値大・工数小）
-1. **PBI-09** コミット（実装済のため `git commit` するだけ）
-2. **PBI-14** モニター編集UI（`updateMonitor` はDB側実装済、UIのみ追加）
-3. **PBI-21** バッジ表示（`chrome.action.setBadgeText` 数行で完結）
-4. **PBI-19** レスポンスタイム閾値（`runMonitor` に数行追加するだけ）
-5. **PBI-12** TCP監視（`checkTcp` を monitor.ts に追加するだけ）
+- **完了**: 01〜10、12、14〜16、19〜22 → **17件 / 22件**
+- **未着手**: 13（Push型）、16（ステータスページ）、17（メンテナンス）、18（タグ） → **4件**
+- **スパイク調査待ち**: 11（SSL証明書） → **1件**
+- **テスト数**: 89件 / 15ファイル 全パス（2026-06-26時点）
 
-### 次に着手（機能価値が高い）
-6. **PBI-10** Keyword / JSON Query（新モニタータイプ群、TDD実装）
-7. **PBI-20** USPインポート（PBI-07エクスポートの対、セットで価値が出る）
-8. **PBI-15** 通知カスタマイズ（再通知間隔・回復通知）
-9. **PBI-22** WebSocket監視（新モニタータイプ）
+---
+
+## 残タスクの推奨実装順序
+
+### 次に着手（価値大・工数中）
+1. **PBI-16** ステータスページ（新HTMLページ＋Vite設定変更）
+2. **PBI-18** タグ・グルーピング（DB変更＋UIが複数箇所）
 
 ### まとまった時間が必要
-10. **PBI-16** ステータスページ（新HTMLページ＋Vite設定変更）
-11. **PBI-18** タグ・グルーピング（DB変更＋UIが複数箇所）
-12. **PBI-17** メンテナンス期間（DB新テーブル＋時刻ロジック）
-13. **PBI-13** Push型監視（`onMessageExternal` + manifest変更）
+3. **PBI-17** メンテナンス期間（DB新テーブル＋時刻ロジック）
+4. **PBI-13** Push型監視（`onMessageExternal` + manifest変更）
 
 ### スパイク先行が必要
-14. **PBI-11** SSL証明書（MV3 で `webRequest.getSecurityInfo` が使えるか調査が必要）
+5. **PBI-11** SSL証明書（MV3 で `webRequest.getSecurityInfo` が使えるか調査が必要）
 
 ---
 
@@ -78,16 +76,19 @@
 src/
 ├── background/
 │   ├── index.ts          # SW起動・alarm・message・runMonitoringCycle
-│   ├── monitor.ts        # checkHttp / checkDns / (今後: checkKeyword等)
+│   ├── monitor.ts        # checkHttp / checkDns / checkTcp / checkKeyword / checkJsonQuery / checkWebSocket
 │   ├── retry.ts          # checkWithRetry（3回リトライ）
-│   └── reporter.ts       # USHへの匿名レポート送信
+│   ├── reporter.ts       # USHへの匿名レポート送信
+│   ├── badge.ts          # updateBadge（DOWN件数をアイコンに反映）
+│   └── notification.ts   # isRecovery / shouldNotify（通知制御ロジック）
 ├── db/
 │   ├── schema.ts         # UsmDatabase (Dexie) — version管理はここ
 │   └── cleanup.ts        # pruneHeartbeats（90日/10万件）
 ├── shared/
 │   ├── types.ts          # Monitor / Heartbeat / AppSettings 型定義
 │   ├── hash.ts           # SHA-256 URL ハッシュ（USH用）
-│   └── export.ts         # buildExportJson（USP）
+│   ├── export.ts         # buildExportJson（USP）
+│   └── import.ts         # parseImportJson（USPインポート）
 └── dashboard/
     ├── App.vue
     ├── stats-logic.ts    # computeStats（純粋関数）
@@ -95,14 +96,27 @@ src/
     ├── response-chart-logic.ts
     └── components/
         ├── MonitorList.vue       # 2カラム全体レイアウト
-        ├── MonitorCard.vue       # 1件カード（HeartbeatBar + Chart）
-        ├── ProbeLog.vue          # 右パネル（StatsSummary + タブ）
+        ├── MonitorCard.vue       # 1件カード（HeartbeatBar + Chart）+ 編集ボタン
+        ├── ProbeLog.vue          # 右パネル（StatsSummary + タブ切替）
         ├── StatsSummary.vue      # 統計5カード
-        ├── AddMonitorModal.vue   # モニター追加モーダル
+        ├── AddMonitorModal.vue   # モニター追加・編集共用モーダル
         ├── HeartbeatBar.vue
         ├── ResponseTimeChart.vue
-        └── SettingsPanel.vue
+        └── SettingsPanel.vue     # DoH・通知・USH・エクスポート・インポート
 ```
+
+---
+
+## 実装済みモニタータイプ
+
+| タイプ | 説明 | 実装 |
+|--------|------|------|
+| `http` | HTTPステータスコードで死活監視 | ✅ PBI-01 |
+| `dns` | DoH経由でDNSレコード解決確認 | ✅ PBI-05 |
+| `keyword` | レスポンスボディのキーワード有無 | ✅ PBI-10 |
+| `json_query` | JSONレスポンスのパス値を検証 | ✅ PBI-10 |
+| `tcp` | TCPポートへの接続確認 | ✅ PBI-12 |
+| `websocket` | WebSocketハンドシェイク確認 | ✅ PBI-22 |
 
 ---
 
@@ -111,12 +125,8 @@ src/
 | version | 変更内容 |
 |---------|---------|
 | 1 | `monitors` / `heartbeats` 初期スキーマ |
-| 2 | PBI-10: `keyword` / `keyword_absent` / `json_path` / `expected_value` フィールド追加（予定） |
-| 3 | PBI-12/13/19: `tcp` / `push_token` / `max_response_ms` フィールド追加（予定） |
-| 4 | PBI-17: `maintenances` テーブル追加（予定） |
-| 5 | PBI-18: `tags` フィールド追加（予定） |
 
-> **注意**: Dexie の `version()` は必ず単調増加させること。既存バージョンは変更しない。
+> **注意**: PBI-10〜22で追加した `keyword` / `max_response_ms` 等のフィールドは optional のため DB version up 不要（Dexie はインデックス定義のみ管理）。新テーブル追加時（PBI-17 `maintenances` 等）に version 2 へ上げる。
 
 ---
 
@@ -125,8 +135,8 @@ src/
 - **テストフレームワーク**: Vitest v3
 - **DBモック**: `fake-indexeddb/auto`（`tests/setup.ts` で自動適用）
 - **fetchモック**: `vi.stubGlobal('fetch', ...)` をテスト内で使用
-- **現在のテスト数**: 52件（10ファイル）全パス
-- **実行コマンド**: `npx vitest run`
+- **現在のテスト数**: 89件（15ファイル）全パス
+- **実行コマンド**: `make test` または `npx vitest run`
 
 ---
 
@@ -147,12 +157,9 @@ src/
 ## よく使うコマンド
 
 ```bash
-# テスト実行
-npx vitest run
-
-# ビルド
-npx vite build
-
-# 特定テストファイルのみ
-npx vitest run tests/unit/monitor.test.ts
+make build       # Chrome拡張をビルド（dist/）
+make dev         # ウォッチモードでビルド
+make test        # テストを1回実行
+make test-watch  # テストをウォッチモードで実行
+make clean       # dist/ を削除
 ```
