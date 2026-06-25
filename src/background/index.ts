@@ -1,6 +1,6 @@
 import { db } from '@/db'
 import { pruneHeartbeats } from '@/db/cleanup'
-import { checkHttp, checkDns } from './monitor'
+import { checkHttp, checkDns, checkTcp } from './monitor'
 import { checkWithRetry } from './retry'
 import { sendReport } from './reporter'
 import { updateBadge } from './badge'
@@ -73,6 +73,10 @@ async function runMonitor(monitor: Monitor, settings: AppSettings): Promise<void
       return
     }
     checker = () => checkDns(monitor.url, settings.doh_provider, 5_000)
+  } else if (monitor.type === 'tcp') {
+    const [host, portStr] = monitor.url.split(':')
+    const port = parseInt(portStr ?? '80', 10)
+    checker = () => checkTcp(host, port, 10_000)
   } else {
     checker = () => checkHttp(monitor.url, 10_000)
   }

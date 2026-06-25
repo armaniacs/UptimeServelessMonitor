@@ -1,4 +1,4 @@
-export type MonitorType = 'http' | 'dns'
+export type MonitorType = 'http' | 'dns' | 'tcp'
 export type HashMode = 'path' | 'fqdn' | 'domain'
 
 export interface Monitor {

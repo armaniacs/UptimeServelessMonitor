@@ -22,9 +22,11 @@ const hashMode = ref<'path' | 'fqdn' | 'domain'>(props.initial?.hash_mode ?? 'pa
 const maxResponseMs = ref(props.initial?.max_response_ms ?? 0)
 const error = ref('')
 
-const placeholder = computed(() =>
-  type.value === 'dns' ? 'example.com' : 'https://example.com'
-)
+const placeholder = computed(() => {
+  if (type.value === 'dns') return 'example.com'
+  if (type.value === 'tcp') return 'example.com:5432'
+  return 'https://example.com'
+})
 
 function submit() {
   error.value = ''
@@ -67,7 +69,7 @@ function submit() {
 
         <div class="flex gap-2 flex-wrap">
           <button
-            v-for="t in (['http', 'dns'] as MonitorType[])"
+            v-for="t in (['http', 'dns', 'tcp'] as MonitorType[])"
             :key="t"
             class="flex-1 py-2 rounded-lg text-sm font-medium transition"
             :class="type === t ? 'bg-green-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white'"
