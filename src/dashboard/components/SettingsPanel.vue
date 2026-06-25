@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import type { AppSettings, UshConfig } from '@/shared/types'
 import { DEFAULT_SETTINGS } from '@/shared/types'
 import { buildExportJson } from '@/shared/export'
+import { parseImportJson } from '@/shared/import'
 
 const emit = defineEmits<{ close: [] }>()
 
@@ -52,6 +53,35 @@ async function exportForUsp() {
   a.download = 'usm-config.json'
   a.click()
   URL.revokeObjectURL(url)
+}
+
+async function importFromFile() {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = '.json'
+  input.onchange = async () => {
+    const file = input.files?.[0]
+    if (!file) return
+    const text = await file.text()
+    let parsed: ReturnType<typeof parseImportJson>
+    try {
+      parsed = parseImportJson(text)
+    } catch (e) {
+      alert(`インポートエラー: ${(e as Error).message}`)
+      return
+    }
+    const { db } = await import('@/db')
+    for (const monitor of parsed.monitors) {
+      await db.monitors.add(monitor)
+    }
+    if (parsed.ush && confirm('USH設定も上書きしますか？')) {
+      const current = await new Promise<AppSettings>(r => chrome.storage.local.get('settings', d => r({ ...DEFAULT_SETTINGS, ...(d['settings'] ?? {}) })))
+      chrome.storage.local.set({ settings: { ...current, ush: parsed.ush } })
+    }
+    chrome.runtime.sendMessage({ type: 'run-now' }).catch(() => {})
+    alert(`${parsed.monitors.length} 件のモニターをインポートしました`)
+  }
+  input.click()
 }
 
 async function clearAllData() {
@@ -121,12 +151,20 @@ async function clearAllData() {
     <section class="space-y-2">
       <h3 class="text-sm font-medium text-gray-300">USP 用設定エクスポート</h3>
       <p class="text-xs text-gray-500">監視設定をJSONファイルとしてエクスポートし、USPに引き渡せます。</p>
-      <button
-        class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg text-sm transition"
-        @click="exportForUsp"
-      >
-        usm-config.json をダウンロード
-      </button>
+      <div class="flex gap-2">
+        <button
+          class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg text-sm transition"
+          @click="exportForUsp"
+        >
+          エクスポート
+        </button>
+        <button
+          class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg text-sm transition"
+          @click="importFromFile"
+        >
+          インポート
+        </button>
+      </div>
     </section>
 
     <!-- データ削除 -->

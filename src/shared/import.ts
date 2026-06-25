@@ -1,0 +1,25 @@
+import type { Monitor, UshConfig } from './types'
+
+interface ImportData {
+  monitors: Omit<Monitor, 'id'>[]
+  ush?: UshConfig
+}
+
+export function parseImportJson(json: string): ImportData {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(json)
+  } catch {
+    throw new Error('無効なJSONです')
+  }
+  if (typeof parsed !== 'object' || parsed === null) throw new Error('無効なファイル形式です')
+  const obj = parsed as Record<string, unknown>
+  if (!('schema' in obj)) throw new Error('schema フィールドがありません')
+  if (!('monitors' in obj) || !Array.isArray(obj['monitors'])) throw new Error('monitors フィールドが不正です')
+
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const monitors = (obj['monitors'] as Monitor[]).map(({ id: _id, ...rest }) => rest)
+  const ush = obj['ush'] as UshConfig | undefined
+
+  return { monitors, ush }
+}
