@@ -34,9 +34,13 @@ export interface AppSettings {
   ush?: UshConfig
   doh_provider: string
   doh_enabled: boolean
+  notify_re_alert_minutes: number   // 0 = 毎回通知
+  notify_on_recovery: boolean
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   doh_provider: 'https://cloudflare-dns.com/dns-query',
   doh_enabled: true,
+  notify_re_alert_minutes: 0,
+  notify_on_recovery: true,
 }

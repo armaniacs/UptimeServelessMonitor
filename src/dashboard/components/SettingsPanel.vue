@@ -29,6 +29,8 @@ function save() {
   const toSave: AppSettings = {
     doh_enabled: settings.value.doh_enabled,
     doh_provider: settings.value.doh_provider,
+    notify_re_alert_minutes: settings.value.notify_re_alert_minutes,
+    notify_on_recovery: settings.value.notify_on_recovery,
   }
   if (ushEndpoint.value.trim() && ushApiKey.value.trim()) {
     toSave.ush = { endpoint: ushEndpoint.value.trim(), api_key: ushApiKey.value.trim() }
@@ -122,6 +124,28 @@ async function clearAllData() {
         placeholder="https://cloudflare-dns.com/dns-query"
         class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
       />
+    </section>
+
+    <!-- 通知設定 -->
+    <section class="space-y-3">
+      <h3 class="text-sm font-medium text-gray-300">通知設定</h3>
+      <div class="flex gap-2 items-center">
+        <label class="text-sm text-gray-400 w-32 shrink-0">DOWN再通知間隔</label>
+        <select
+          v-model.number="settings.notify_re_alert_minutes"
+          class="flex-1 bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none"
+        >
+          <option :value="0">毎回通知</option>
+          <option :value="10">10分ごと</option>
+          <option :value="30">30分ごと</option>
+          <option :value="60">1時間ごと</option>
+          <option :value="360">6時間ごと</option>
+        </select>
+      </div>
+      <label class="flex items-center gap-2 text-sm text-gray-400 cursor-pointer">
+        <input v-model="settings.notify_on_recovery" type="checkbox" class="accent-green-500" />
+        回復時に通知する
+      </label>
     </section>
 
     <!-- USH連携 -->

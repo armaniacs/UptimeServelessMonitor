@@ -4,6 +4,7 @@ import { checkHttp, checkDns, checkTcp, checkKeyword, checkJsonQuery } from './m
 import { checkWithRetry } from './retry'
 import { sendReport } from './reporter'
 import { updateBadge } from './badge'
+import { isRecovery, shouldNotify } from './notification'
 import type { Monitor, AppSettings } from '@/shared/types'
 import { DEFAULT_SETTINGS } from '@/shared/types'
 
@@ -100,14 +101,14 @@ async function runMonitor(monitor: Monitor, settings: AppSettings): Promise<void
   }
   await db.heartbeats.add(heartbeat)
 
-  await notifyIfChanged(monitor, result.status)
+  await notifyIfChanged(monitor, result.status, settings)
 
   if (settings.ush) {
     await sendReport(settings.ush, monitor, heartbeat, 'usm')
   }
 }
 
-async function notifyIfChanged(monitor: Monitor, newStatus: 0 | 1): Promise<void> {
+async function notifyIfChanged(monitor: Monitor, newStatus: 0 | 1, settings: AppSettings): Promise<void> {
   const recent = await db.heartbeats
     .where('monitor_id')
     .equals(monitor.id!)
@@ -117,19 +118,44 @@ async function notifyIfChanged(monitor: Monitor, newStatus: 0 | 1): Promise<void
 
   if (recent.length < 2) return
   const prevStatus = recent[1].status
-  if (prevStatus === newStatus) return
 
-  const title =
-    newStatus === 1
-      ? `✅ ${monitor.name} が復旧しました`
-      : `🔴 ${monitor.name} がダウンしました`
+  const sessionKey = `lastNotifiedAt_${monitor.id}`
+  const sessionData = await chrome.storage.session.get(sessionKey) as Record<string, number>
+  const lastNotifiedAt: number | null = sessionData[sessionKey] ?? null
 
-  chrome.notifications.create({
-    type: 'basic',
-    iconUrl: 'icons/icon48.png',
-    title,
-    message: monitor.url,
-  })
+  if (isRecovery(prevStatus, newStatus)) {
+    if (!settings.notify_on_recovery) return
+    chrome.notifications.create({
+      type: 'basic',
+      iconUrl: 'icons/icon48.png',
+      title: `✅ ${monitor.name} が復旧しました`,
+      message: monitor.url,
+    })
+    await chrome.storage.session.set({ [sessionKey]: null })
+    return
+  }
+
+  if (prevStatus === newStatus && newStatus === 0) {
+    if (!shouldNotify(lastNotifiedAt, settings.notify_re_alert_minutes, Date.now())) return
+    chrome.notifications.create({
+      type: 'basic',
+      iconUrl: 'icons/icon48.png',
+      title: `🔴 ${monitor.name} がダウンしています`,
+      message: monitor.url,
+    })
+    await chrome.storage.session.set({ [sessionKey]: Date.now() })
+    return
+  }
+
+  if (prevStatus !== newStatus && newStatus === 0) {
+    chrome.notifications.create({
+      type: 'basic',
+      iconUrl: 'icons/icon48.png',
+      title: `🔴 ${monitor.name} がダウンしました`,
+      message: monitor.url,
+    })
+    await chrome.storage.session.set({ [sessionKey]: Date.now() })
+  }
 }
 
 async function getSettings(): Promise<AppSettings> {
