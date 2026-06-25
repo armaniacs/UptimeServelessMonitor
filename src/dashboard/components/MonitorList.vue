@@ -63,7 +63,7 @@ const { heartbeats: selectedHeartbeats } = useHeartbeats(selectedIdRef)
     <!-- 右カラム: Probe Log -->
     <div
       v-if="selectedMonitor"
-      class="w-80 shrink-0 bg-gray-900 rounded-xl p-4 h-[480px] sticky top-6"
+      class="w-80 shrink-0 bg-gray-900 rounded-xl p-4 h-[560px] sticky top-6"
     >
       <ProbeLog
         :heartbeats="selectedHeartbeats"
@@ -74,7 +74,7 @@ const { heartbeats: selectedHeartbeats } = useHeartbeats(selectedIdRef)
     <div
       v-else-if="!loading && monitors.length > 0"
       class="w-80 shrink-0 bg-gray-900/40 rounded-xl p-4 h-[480px] sticky top-6
-             flex items-center justify-center border border-dashed border-gray-800"
+             flex items-center justify-center border border-dashed border-gray-800 h-[560px]"
     >
       <p class="text-xs text-gray-600 text-center">モニターをクリックして<br/>Probe Logを表示</p>
     </div>

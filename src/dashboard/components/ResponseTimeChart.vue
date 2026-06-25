@@ -18,6 +18,7 @@ Chart.register(LineController, LineElement, PointElement, LinearScale, TimeScale
 
 const props = defineProps<{
   heartbeats: Heartbeat[]
+  tall?: boolean
 }>()
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
@@ -49,6 +50,7 @@ function buildChart() {
     },
     options: {
       responsive: true,
+      maintainAspectRatio: !props.tall,
       scales: {
         x: {
           type: 'time',
@@ -71,8 +73,13 @@ watch(() => props.heartbeats, buildChart, { deep: false })
 </script>
 
 <template>
-  <div class="mt-3">
-    <canvas v-if="heartbeats.some(h => h.status === 1)" ref="canvasRef" height="100" />
+  <div class="mt-3 h-full">
+    <canvas
+      v-if="heartbeats.some(h => h.status === 1)"
+      ref="canvasRef"
+      :height="tall ? undefined : 100"
+      :class="tall ? 'w-full h-full' : ''"
+    />
     <p v-else class="text-xs text-gray-600 text-center py-4">計測データなし</p>
   </div>
 </template>
