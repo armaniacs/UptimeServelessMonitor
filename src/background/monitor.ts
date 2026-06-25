@@ -49,6 +49,65 @@ export async function checkTcp(host: string, port: number, timeoutMs: number): P
   }
 }
 
+export function resolvePath(obj: unknown, path: string): unknown {
+  const stripped = path.replace(/^\$\.?/, '')
+  if (!stripped) return obj
+  return stripped.split('.').reduce((cur, key) =>
+    cur != null && typeof cur === 'object' ? (cur as Record<string, unknown>)[key] : undefined, obj)
+}
+
+export async function checkKeyword(url: string, keyword: string, absent: boolean, timeoutMs: number): Promise<CheckResult> {
+  const start = performance.now()
+  try {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeoutMs)
+    const response = await fetch(url, { cache: 'no-store', signal: controller.signal })
+    clearTimeout(timer)
+    const body = await response.text()
+    const ping_ms = Math.round(performance.now() - start)
+    if (!body) return { status: 0, ping_ms, message: 'body unreadable' }
+    const found = body.includes(keyword)
+    if (!absent) {
+      return found
+        ? { status: 1, ping_ms, message: `keyword found: ${keyword}` }
+        : { status: 0, ping_ms, message: `keyword not found: ${keyword}` }
+    } else {
+      return found
+        ? { status: 0, ping_ms, message: `keyword found (unexpected): ${keyword}` }
+        : { status: 1, ping_ms, message: `keyword absent (ok): ${keyword}` }
+    }
+  } catch (err) {
+    const ping_ms = Math.round(performance.now() - start)
+    return { status: 0, ping_ms, message: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+export async function checkJsonQuery(url: string, jsonPath: string, expectedValue: string, timeoutMs: number): Promise<CheckResult> {
+  const start = performance.now()
+  try {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), timeoutMs)
+    const response = await fetch(url, { cache: 'no-store', signal: controller.signal })
+    clearTimeout(timer)
+    const ping_ms = Math.round(performance.now() - start)
+    let json: unknown
+    try {
+      json = await response.json()
+    } catch {
+      return { status: 0, ping_ms, message: 'response is not valid JSON' }
+    }
+    const value = resolvePath(json, jsonPath)
+    if (value === undefined) return { status: 0, ping_ms, message: `path not found: ${jsonPath}` }
+    const actual = String(value)
+    return actual === expectedValue
+      ? { status: 1, ping_ms, message: `${jsonPath} = ${actual}` }
+      : { status: 0, ping_ms, message: `expected "${expectedValue}", got "${actual}"` }
+  } catch (err) {
+    const ping_ms = Math.round(performance.now() - start)
+    return { status: 0, ping_ms, message: err instanceof Error ? err.message : String(err) }
+  }
+}
+
 export async function checkDns(
   fqdn: string,
   dohProvider: string,

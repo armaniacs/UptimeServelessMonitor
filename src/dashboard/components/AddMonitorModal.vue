@@ -20,6 +20,10 @@ const url = ref(props.initial?.url ?? '')
 const interval = ref(props.initial?.interval_sec ?? 60)
 const hashMode = ref<'path' | 'fqdn' | 'domain'>(props.initial?.hash_mode ?? 'path')
 const maxResponseMs = ref(props.initial?.max_response_ms ?? 0)
+const keyword = ref(props.initial?.keyword ?? '')
+const keywordAbsent = ref(props.initial?.keyword_absent ?? false)
+const jsonPath = ref(props.initial?.json_path ?? '$.status')
+const expectedValue = ref(props.initial?.expected_value ?? '')
 const error = ref('')
 
 const placeholder = computed(() => {
@@ -28,10 +32,26 @@ const placeholder = computed(() => {
   return 'https://example.com'
 })
 
+const typeDesc: Record<string, string> = {
+  http: 'HTTPステータスコードで死活監視',
+  dns: 'DNSレコードの解決可否を確認',
+  tcp: 'TCPポートへの接続可否を確認',
+  keyword: 'レスポンスボディのキーワード有無を確認',
+  json_query: 'JSONレスポンスのパス値を検証',
+}
+
 function submit() {
   error.value = ''
   if (!name.value.trim() || !url.value.trim()) {
     error.value = '表示名とURLは必須です'
+    return
+  }
+  if (type.value === 'keyword' && !keyword.value.trim()) {
+    error.value = 'キーワードは必須です'
+    return
+  }
+  if (type.value === 'json_query' && (!jsonPath.value.trim() || !expectedValue.value.trim())) {
+    error.value = 'JSONパスと期待値は必須です'
     return
   }
   const data: Omit<Monitor, 'id'> = {
@@ -41,6 +61,10 @@ function submit() {
     hash_mode: hashMode.value,
     interval_sec: interval.value,
     max_response_ms: maxResponseMs.value,
+    keyword: keyword.value || undefined,
+    keyword_absent: keywordAbsent.value,
+    json_path: jsonPath.value || undefined,
+    expected_value: expectedValue.value || undefined,
     active: props.initial?.active ?? true,
   }
   if (isEdit.value) {
@@ -69,7 +93,7 @@ function submit() {
 
         <div class="flex gap-2 flex-wrap">
           <button
-            v-for="t in (['http', 'dns', 'tcp'] as MonitorType[])"
+            v-for="t in (['http', 'dns', 'tcp', 'keyword', 'json_query'] as MonitorType[])"
             :key="t"
             class="flex-1 py-2 rounded-lg text-sm font-medium transition"
             :class="type === t ? 'bg-green-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white'"
@@ -79,11 +103,40 @@ function submit() {
           </button>
         </div>
 
+        <p class="text-xs text-gray-500">{{ typeDesc[type] }}</p>
+
         <input
           v-model="url"
           :placeholder="placeholder"
           class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
         />
+
+        <!-- keyword 固有フィールド -->
+        <template v-if="type === 'keyword'">
+          <input
+            v-model="keyword"
+            placeholder="検索キーワード"
+            class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
+          />
+          <label class="flex items-center gap-2 text-sm text-gray-400 cursor-pointer">
+            <input v-model="keywordAbsent" type="checkbox" class="accent-green-500" />
+            キーワードが「ない」ときを正常とする（メンテナンスページ検知）
+          </label>
+        </template>
+
+        <!-- json_query 固有フィールド -->
+        <template v-if="type === 'json_query'">
+          <input
+            v-model="jsonPath"
+            placeholder="JSONパス（例: $.status）"
+            class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
+          />
+          <input
+            v-model="expectedValue"
+            placeholder="期待値（例: ok）"
+            class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
+          />
+        </template>
         <div class="flex gap-2 items-center">
           <label class="text-sm text-gray-400 w-24">間隔 (秒)</label>
           <input

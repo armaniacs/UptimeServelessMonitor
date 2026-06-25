@@ -1,4 +1,4 @@
-export type MonitorType = 'http' | 'dns' | 'tcp'
+export type MonitorType = 'http' | 'dns' | 'tcp' | 'keyword' | 'json_query'
 export type HashMode = 'path' | 'fqdn' | 'domain'
 
 export interface Monitor {
@@ -10,6 +10,10 @@ export interface Monitor {
   interval_sec: number
   active: boolean
   max_response_ms?: number  // 0 or undefined = 無制限
+  keyword?: string
+  keyword_absent?: boolean  // true = キーワードが「ない」ときUP
+  json_path?: string
+  expected_value?: string
 }
 
 export interface Heartbeat {
