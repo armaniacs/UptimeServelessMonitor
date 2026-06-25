@@ -3,6 +3,7 @@ import { pruneHeartbeats } from '@/db/cleanup'
 import { checkHttp, checkDns } from './monitor'
 import { checkWithRetry } from './retry'
 import { sendReport } from './reporter'
+import { updateBadge } from './badge'
 import type { Monitor, AppSettings } from '@/shared/types'
 import { DEFAULT_SETTINGS } from '@/shared/types'
 
@@ -59,6 +60,7 @@ async function runMonitoringCycle(): Promise<void> {
   const settings = await getSettings()
   await Promise.allSettled(monitors.map(m => runMonitor(m, settings)))
   await pruneHeartbeats(db)
+  await updateBadge()
 }
 
 async function runMonitor(monitor: Monitor, settings: AppSettings): Promise<void> {
