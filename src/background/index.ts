@@ -1,6 +1,6 @@
 import { db } from '@/db'
 import { pruneHeartbeats } from '@/db/cleanup'
-import { checkHttp, checkDns, checkTcp, checkKeyword, checkJsonQuery } from './monitor'
+import { checkHttp, checkDns, checkTcp, checkKeyword, checkJsonQuery, checkWebSocket } from './monitor'
 import { checkWithRetry } from './retry'
 import { sendReport } from './reporter'
 import { updateBadge } from './badge'
@@ -82,6 +82,8 @@ async function runMonitor(monitor: Monitor, settings: AppSettings): Promise<void
     checker = () => checkKeyword(monitor.url, monitor.keyword ?? '', monitor.keyword_absent ?? false, 10_000)
   } else if (monitor.type === 'json_query') {
     checker = () => checkJsonQuery(monitor.url, monitor.json_path ?? '$', monitor.expected_value ?? '', 10_000)
+  } else if (monitor.type === 'websocket') {
+    checker = () => checkWebSocket(monitor.url, 10_000)
   } else {
     checker = () => checkHttp(monitor.url, 10_000)
   }

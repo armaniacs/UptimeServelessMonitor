@@ -1,4 +1,4 @@
-export type MonitorType = 'http' | 'dns' | 'tcp' | 'keyword' | 'json_query'
+export type MonitorType = 'http' | 'dns' | 'tcp' | 'keyword' | 'json_query' | 'websocket'
 export type HashMode = 'path' | 'fqdn' | 'domain'
 
 export interface Monitor {

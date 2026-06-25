@@ -108,6 +108,34 @@ export async function checkJsonQuery(url: string, jsonPath: string, expectedValu
   }
 }
 
+export function checkWebSocket(url: string, timeoutMs: number): Promise<CheckResult> {
+  const start = performance.now()
+  return new Promise(resolve => {
+    let done = false
+    const ws = new WebSocket(url)
+    const timer = setTimeout(() => {
+      if (done) return
+      done = true
+      ws.close()
+      resolve({ status: 0, ping_ms: Math.round(performance.now() - start), message: 'timeout' })
+    }, timeoutMs)
+
+    ws.onopen = () => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      ws.close()
+      resolve({ status: 1, ping_ms: Math.round(performance.now() - start), message: 'connected' })
+    }
+    ws.onerror = () => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      resolve({ status: 0, ping_ms: Math.round(performance.now() - start), message: 'connection failed' })
+    }
+  })
+}
+
 export async function checkDns(
   fqdn: string,
   dohProvider: string,
