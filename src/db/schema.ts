@@ -11,5 +11,10 @@ export class UsmDatabase extends Dexie {
       monitors: '++id, name, type, active',
       heartbeats: '++id, monitor_id, time',
     })
+    // version 2: adds optional `tags` field to monitors (Dexie stores non-indexed fields without schema change, but bumping version marks the migration)
+    this.version(2).stores({
+      monitors: '++id, name, type, active',
+      heartbeats: '++id, monitor_id, time',
+    })
   }
 }

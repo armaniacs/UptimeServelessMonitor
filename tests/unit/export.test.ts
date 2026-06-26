@@ -29,4 +29,12 @@ describe('buildExportJson', () => {
     const json = buildExportJson(monitors)
     expect(json.ush).toBeUndefined()
   })
+
+  it('tags を含むモニターもエクスポートされる', () => {
+    const tagged: Monitor[] = [
+      { id: 1, name: 'API', type: 'http', url: 'https://api.example.com', hash_mode: 'path', interval_sec: 60, active: true, tags: ['production', 'api'] },
+    ]
+    const json = buildExportJson(tagged)
+    expect(json.monitors[0].tags).toEqual(['production', 'api'])
+  })
 })

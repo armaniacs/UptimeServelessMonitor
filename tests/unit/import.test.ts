@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseImportJson } from '../../src/shared/import'
+import { parseImportJson } from '@/shared/import'
 
 describe('parseImportJson', () => {
   it('正常な usm-config.json をパースしてモニター配列を返す', () => {
@@ -44,6 +44,16 @@ describe('parseImportJson', () => {
       monitors: [{ id: 99, name: 'T', type: 'http', url: 'https://x.com', hash_mode: 'path', interval_sec: 60, active: true }],
     })
     const result = parseImportJson(json)
-    expect(result.monitors[0].id).toBeUndefined()
+    expect('id' in result.monitors[0]).toBe(false)
+  })
+
+  it('tags を含むモニターもインポート時に保持される', () => {
+    const json = JSON.stringify({
+      schema: '1',
+      monitors: [{ id: 99, name: 'T', type: 'http', url: 'https://x.com', hash_mode: 'path', interval_sec: 60, active: true, tags: ['production', 'api'] }],
+    })
+    const result = parseImportJson(json)
+    expect(result.monitors[0].tags).toEqual(['production', 'api'])
+    expect('id' in result.monitors[0]).toBe(false)
   })
 })

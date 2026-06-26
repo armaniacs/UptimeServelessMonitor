@@ -49,6 +49,13 @@ const latestPing = computed(() =>
         <div class="min-w-0">
           <h3 class="font-semibold text-white">{{ monitor.name }}</h3>
           <p class="text-xs text-gray-500 truncate max-w-xs">{{ monitor.url }}</p>
+          <div v-if="(monitor.tags ?? []).length > 0" class="flex flex-wrap gap-1 mt-1">
+            <span
+              v-for="tag in monitor.tags ?? []"
+              :key="tag"
+              class="text-xs bg-blue-900 text-blue-300 px-2 py-0.5 rounded-full"
+            >{{ tag }}</span>
+          </div>
         </div>
       </div>
 

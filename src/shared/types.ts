@@ -14,6 +14,7 @@ export interface Monitor {
   keyword_absent?: boolean  // true = キーワードが「ない」ときUP
   json_path?: string
   expected_value?: string
+  tags?: string[]
 }
 
 export interface Heartbeat {

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import type { Monitor } from '@/shared/types'
 import { useMonitors } from '../composables/useMonitors'
 import { useHeartbeats } from '../composables/useHeartbeats'
+import { filterByTag, collectAllTags } from '@/shared/tag-filter'
 import MonitorCard from './MonitorCard.vue'
 import AddMonitorModal from './AddMonitorModal.vue'
 import ProbeLog from './ProbeLog.vue'
@@ -11,10 +12,18 @@ const { monitors, loading, addMonitor, updateMonitor, toggleActive, deleteMonito
 const showAddModal = ref(false)
 const editingMonitor = ref<Monitor | null>(null)
 const selectedId = ref<number | null>(null)
+const activeTag = ref<string | null>(null)
+
+const allTags = computed(() => collectAllTags(monitors.value))
+const filteredMonitors = computed(() => filterByTag(monitors.value, activeTag.value))
 
 const selectedMonitor = computed(() =>
-  monitors.value.find(m => m.id === selectedId.value) ?? null
+  filteredMonitors.value.find(m => m.id === selectedId.value) ?? null
 )
+
+watch(activeTag, () => {
+  selectedId.value = null
+})
 
 function onSelect(id: number) {
   selectedId.value = selectedId.value === id ? null : id
@@ -56,11 +65,26 @@ const { heartbeats: selectedHeartbeats } = useHeartbeats(selectedIdRef)
         </button>
       </div>
 
+      <div v-if="allTags.length > 0" class="flex flex-wrap gap-2 mb-4">
+        <button
+          class="text-xs px-3 py-1 rounded-full transition"
+          :class="activeTag === null ? 'bg-green-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white'"
+          @click="activeTag = null"
+        >すべて</button>
+        <button
+          v-for="tag in allTags"
+          :key="tag"
+          class="text-xs px-3 py-1 rounded-full transition"
+          :class="activeTag === tag ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white'"
+          @click="activeTag = activeTag === tag ? null : tag"
+        >{{ tag }}</button>
+      </div>
+
       <div v-if="loading" class="text-gray-500 text-sm">読み込み中...</div>
 
       <div v-else class="space-y-3">
         <MonitorCard
-          v-for="monitor in monitors"
+          v-for="monitor in filteredMonitors"
           :key="monitor.id"
           :monitor="monitor"
           :selected="monitor.id === selectedId"

@@ -24,6 +24,8 @@ const keyword = ref(props.initial?.keyword ?? '')
 const keywordAbsent = ref(props.initial?.keyword_absent ?? false)
 const jsonPath = ref(props.initial?.json_path ?? '$.status')
 const expectedValue = ref(props.initial?.expected_value ?? '')
+const tagInput = ref('')
+const tags = ref<string[]>([...(props.initial?.tags ?? [])])
 const error = ref('')
 
 const placeholder = computed(() => {
@@ -32,6 +34,18 @@ const placeholder = computed(() => {
   if (type.value === 'websocket') return 'wss://example.com/ws'
   return 'https://example.com'
 })
+
+function addTag() {
+  const t = tagInput.value.trim()
+  if (t && !tags.value.includes(t)) {
+    tags.value.push(t)
+  }
+  tagInput.value = ''
+}
+
+function removeTag(tag: string) {
+  tags.value = tags.value.filter(t => t !== tag)
+}
 
 const typeDesc: Record<string, string> = {
   http: 'HTTPステータスコードで死活監視',
@@ -67,6 +81,7 @@ function submit() {
     keyword_absent: keywordAbsent.value,
     json_path: jsonPath.value || undefined,
     expected_value: expectedValue.value || undefined,
+    tags: tags.value.length > 0 ? tags.value : undefined,
     active: props.initial?.active ?? true,
   }
   if (isEdit.value) {
@@ -139,6 +154,31 @@ function submit() {
             class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
           />
         </template>
+        <div class="space-y-2">
+          <div class="flex gap-2">
+            <input
+              v-model="tagInput"
+              placeholder="タグ（Enter で追加）"
+              class="flex-1 bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
+              @keydown.enter.prevent="addTag"
+            />
+            <button
+              class="px-3 py-2 bg-gray-700 text-white rounded-lg text-sm hover:bg-gray-600"
+              @click="addTag"
+            >追加</button>
+          </div>
+          <div class="flex flex-wrap gap-1">
+            <span
+              v-for="tag in tags"
+              :key="tag"
+              class="inline-flex items-center gap-1 bg-blue-900 text-blue-200 text-xs px-2 py-1 rounded-full"
+            >
+              {{ tag }}
+              <button class="hover:text-white" @click="removeTag(tag)">✕</button>
+            </span>
+          </div>
+        </div>
+
         <div class="flex gap-2 items-center">
           <label class="text-sm text-gray-400 w-24">間隔 (秒)</label>
           <input
