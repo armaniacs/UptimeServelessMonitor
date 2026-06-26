@@ -6,6 +6,7 @@ import { sendReport } from './reporter'
 import { updateBadge } from './badge'
 import { isRecovery, shouldNotify } from './notification'
 import { isInMaintenance } from './maintenance'
+import { handlePushHeartbeat, checkPushTimeout } from './push'
 import type { Monitor, AppSettings } from '@/shared/types'
 import { DEFAULT_SETTINGS } from '@/shared/types'
 
@@ -48,6 +49,19 @@ chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.type === 'run-now') {
     void runMonitoringCycle()
   }
+  if (msg?.type === 'push' && typeof msg.token === 'string') {
+    void handlePushHeartbeat(msg.token)
+  }
+})
+
+// 外部ページからのPush受信（Dead Man's Switch）
+chrome.runtime.onMessageExternal.addListener((msg, _sender, sendResponse) => {
+  if (msg?.type === 'push' && typeof msg.token === 'string') {
+    void handlePushHeartbeat(msg.token).then(() => {
+      sendResponse({ ok: true })
+    })
+    return true // 非同期 sendResponse を有効にする
+  }
 })
 
 async function runIfCooledDown(): Promise<void> {
@@ -67,6 +81,12 @@ async function runMonitoringCycle(): Promise<void> {
 
 async function runMonitor(monitor: Monitor, settings: AppSettings): Promise<void> {
   const now = Date.now()
+
+  // push 型はfetchしない — タイムアウト超過チェックのみ
+  if (monitor.type === 'push') {
+    await checkPushTimeout(monitor, settings, now, notifyIfChanged)
+    return
+  }
 
   let checker: () => ReturnType<typeof checkHttp>
   if (monitor.type === 'dns') {

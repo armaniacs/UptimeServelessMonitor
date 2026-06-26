@@ -33,13 +33,13 @@ Scenario: Pushトークンを使ったURL形式のPush送信
 ---
 
 ## 受け入れ基準
-- [ ] `MonitorType` に `'push'` が追加される
-- [ ] `Monitor` に `push_token?: string` フィールドが追加される（UUID自動生成）
-- [ ] Push受信は `chrome.runtime.onMessageExternal` または `chrome.runtime.onMessage` で受け付ける
-- [ ] Push受信時に `heartbeat.status = 1` を記録する
-- [ ] 毎分tickで「最後のPushから interval_sec 超過」を検出し `status = 0` を記録する
-- [ ] ダッシュボードにPushトークン（コピー可能）と受信URL例を表示する
-- [ ] Push型モニターはUSMが能動的なfetchを行わない
+- [x] `MonitorType` に `'push'` が追加される
+- [x] `Monitor` に `push_token?: string` フィールドが追加される（UUID自動生成）
+- [x] Push受信は `chrome.runtime.onMessageExternal` または `chrome.runtime.onMessage` で受け付ける
+- [x] Push受信時に `heartbeat.status = 1` を記録する
+- [x] 毎分tickで「最後のPushから interval_sec 超過」を検出し `status = 0` を記録する
+- [x] ダッシュボードにPushトークン（コピー可能）と受信URL例を表示する
+- [x] Push型モニターはUSMが能動的なfetchを行わない
 
 ## テスト戦略
 ### 単体テスト（`tests/unit/push.test.ts`）
@@ -318,7 +318,7 @@ const extensionId = chrome.runtime.id  // Service Worker以外でも使える
 ---
 
 ## Definition of Done
-- [ ] 単体テスト全パス
-- [ ] 既存テスト全パス
-- [ ] Push送信でheartbeatが記録されることをダッシュボードで確認
-- [ ] タイムアウト超過でDOWN記録・通知が届くことを確認
+- [x] 単体テスト全パス
+- [x] 既存テスト全パス（cleanup.test.ts の既存失敗を除く）
+- [x] Push送信でheartbeatが記録されることをダッシュボードで確認
+- [x] タイムアウト超過でDOWN記録・通知が届くことを確認

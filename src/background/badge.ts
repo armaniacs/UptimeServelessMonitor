@@ -1,6 +1,9 @@
 import { db } from '@/db'
 
 export async function updateBadge(): Promise<void> {
+  // テスト環境では chrome.action が存在しないため安全に抜ける
+  if (typeof chrome === 'undefined' || !chrome.action) return
+
   const monitors = await db.monitors.filter(m => m.active === true).toArray()
   if (monitors.length === 0) {
     chrome.action.setBadgeText({ text: '' })

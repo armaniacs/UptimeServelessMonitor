@@ -26,9 +26,11 @@ const jsonPath = ref(props.initial?.json_path ?? '$.status')
 const expectedValue = ref(props.initial?.expected_value ?? '')
 const tagInput = ref('')
 const tags = ref<string[]>([...(props.initial?.tags ?? [])])
+const pushToken = ref(props.initial?.push_token ?? crypto.randomUUID())
 const error = ref('')
 
 const placeholder = computed(() => {
+  if (type.value === 'push') return ''
   if (type.value === 'dns') return 'example.com'
   if (type.value === 'tcp') return 'example.com:5432'
   if (type.value === 'websocket') return 'wss://example.com/ws'
@@ -54,12 +56,17 @@ const typeDesc: Record<string, string> = {
   websocket: 'WebSocketハンドシェイクの成否を確認',
   keyword: 'レスポンスボディのキーワード有無を確認',
   json_query: 'JSONレスポンスのパス値を検証',
+  push: "外部サービスからのPush（Dead Man's Switch）",
 }
 
 function submit() {
   error.value = ''
-  if (!name.value.trim() || !url.value.trim()) {
-    error.value = '表示名とURLは必須です'
+  if (!name.value.trim()) {
+    error.value = '表示名は必須です'
+    return
+  }
+  if (type.value !== 'push' && !url.value.trim()) {
+    error.value = 'URLは必須です'
     return
   }
   if (type.value === 'keyword' && !keyword.value.trim()) {
@@ -82,6 +89,7 @@ function submit() {
     json_path: jsonPath.value || undefined,
     expected_value: expectedValue.value || undefined,
     tags: tags.value.length > 0 ? tags.value : undefined,
+    push_token: type.value === 'push' ? pushToken.value : undefined,
     active: props.initial?.active ?? true,
   }
   if (isEdit.value) {
@@ -110,7 +118,7 @@ function submit() {
 
         <div class="flex gap-2 flex-wrap">
           <button
-            v-for="t in (['http', 'dns', 'tcp', 'websocket', 'keyword', 'json_query'] as MonitorType[])"
+            v-for="t in (['http', 'dns', 'tcp', 'websocket', 'keyword', 'json_query', 'push'] as MonitorType[])"
             :key="t"
             class="flex-1 py-2 rounded-lg text-sm font-medium transition"
             :class="type === t ? 'bg-green-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white'"
@@ -123,10 +131,28 @@ function submit() {
         <p class="text-xs text-gray-500">{{ typeDesc[type] }}</p>
 
         <input
+          v-if="type !== 'push'"
           v-model="url"
           :placeholder="placeholder"
           class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
         />
+
+        <!-- push 固有フィールド -->
+        <template v-if="type === 'push'">
+          <div class="bg-gray-800 rounded-lg p-3 space-y-2">
+            <p class="text-xs text-gray-400">Pushトークン（外部サービスがこのトークンでUSMに通知します）</p>
+            <div class="flex gap-2 items-center">
+              <code class="flex-1 text-green-400 text-xs font-mono break-all">{{ pushToken }}</code>
+              <button
+                class="text-xs text-gray-400 hover:text-white px-2 py-1 bg-gray-700 rounded"
+                @click="navigator.clipboard.writeText(pushToken)"
+              >コピー</button>
+            </div>
+            <p class="text-xs text-gray-500">
+              送信例: <code>chrome.runtime.sendMessage('{{ chrome.runtime.id }}', &#123; type: 'push', token: '{{ pushToken }}' &#125;)</code>
+            </p>
+          </div>
+        </template>
 
         <!-- keyword 固有フィールド -->
         <template v-if="type === 'keyword'">

@@ -1,4 +1,4 @@
-export type MonitorType = 'http' | 'dns' | 'tcp' | 'keyword' | 'json_query' | 'websocket'
+export type MonitorType = 'http' | 'dns' | 'tcp' | 'keyword' | 'json_query' | 'websocket' | 'push'
 export type HashMode = 'path' | 'fqdn' | 'domain'
 
 export interface Monitor {
@@ -15,6 +15,7 @@ export interface Monitor {
   json_path?: string
   expected_value?: string
   tags?: string[]
+  push_token?: string  // push タイプのみ使用
 }
 
 export interface Heartbeat {
