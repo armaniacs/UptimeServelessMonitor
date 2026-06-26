@@ -31,7 +31,7 @@
 | 10 | [feat-keyword-json-monitor](2026-06-26-10-feat-keyword-json-monitor.md) | Keyword / JSON Query / keyword_absent監視 | ✅ | ⭐⭐ |
 | 11 | [spike-ssl-cert-expiry](2026-06-26-11-spike-ssl-cert-expiry.md) | SSL証明書有効期限監視（スパイク調査） | 🔬 | ⭐⭐⭐ |
 | 12 | [feat-tcp-port-monitor](2026-06-26-12-feat-tcp-port-monitor.md) | TCP Port監視 | ✅ | ⭐ |
-| 13 | [feat-push-heartbeat-monitor](2026-06-26-13-feat-push-heartbeat-monitor.md) | Push型監視（Dead Man's Switch） | 📋 | ⭐⭐⭐ |
+| 13 | [feat-push-heartbeat-monitor](2026-06-26-13-feat-push-heartbeat-monitor.md) | Push型監視（Dead Man's Switch） | ✅ | ⭐⭐⭐ |
 | 14 | [feat-monitor-edit](2026-06-26-14-feat-monitor-edit.md) | モニター編集UI | ✅ | ⭐ |
 | 15 | [feat-notification-customize](2026-06-26-15-feat-notification-customize.md) | 通知カスタマイズ（再通知間隔・回復通知） | ✅ | ⭐⭐ |
 | 16 | [feat-status-page](2026-06-26-16-feat-status-page.md) | ローカルステータスページ | ✅ | ⭐⭐ |
@@ -48,19 +48,16 @@
 
 ## 進捗サマリー
 
-- **完了**: 01〜10、12、14〜22 → **20件 / 22件**
-- **未着手**: 13（Push型） → **1件**
+- **完了**: 01〜10、12、14〜22 → **21件 / 22件**
+- **未着手**: （なし）
 - **スパイク調査待ち**: 11（SSL証明書） → **1件**
-- **テスト数**: 115件 / 18ファイル（2026-06-27時点。cleanup.test.ts の 1 件は既存の時間依存型失敗）
+- **テスト数**: 122件 / 19ファイル（2026-06-27時点。cleanup.test.ts の 1 件は既存の時間依存型失敗）
 
 ---
 
 ## 残タスクの推奨実装順序
 
 ### 次に着手（価値大・工数中）
-1. **PBI-13** Push型監視（`onMessageExternal` + manifest変更）
-
-### まとまった時間が必要
 （現時点で該当なし）
 
 ### スパイク先行が必要
@@ -79,7 +76,8 @@ src/
 │   ├── reporter.ts       # USHへの匿名レポート送信
 │   ├── badge.ts          # updateBadge（DOWN件数をアイコンに反映）
 │   ├── notification.ts   # isRecovery / shouldNotify（通知制御ロジック）
-│   └── maintenance.ts    # isInMaintenance（メンテナンス期間判定）
+│   ├── maintenance.ts    # isInMaintenance（メンテナンス期間判定）
+│   └── push.ts           # handlePushHeartbeat / checkPushTimeout（Push型監視）
 ├── db/
 │   ├── schema.ts         # UsmDatabase (Dexie) — version管理はここ
 │   └── cleanup.ts        # pruneHeartbeats（90日/10万件）
@@ -120,6 +118,7 @@ src/
 | `json_query` | JSONレスポンスのパス値を検証 | ✅ PBI-10 |
 | `tcp` | TCPポートへの接続確認 | ✅ PBI-12 |
 | `websocket` | WebSocketハンドシェイク確認 | ✅ PBI-22 |
+| `push` | 外部サービスからのPush（Dead Man's Switch） | ✅ PBI-13 |
 
 ---
 
@@ -140,7 +139,7 @@ src/
 - **テストフレームワーク**: Vitest v3
 - **DBモック**: `fake-indexeddb/auto`（`tests/setup.ts` で自動適用）
 - **fetchモック**: `vi.stubGlobal('fetch', ...)` をテスト内で使用
-- **現在のテスト数**: 115件（18ファイル。cleanup.test.ts の 1 件は既存の時間依存型失敗）
+- **現在のテスト数**: 122件（19ファイル。cleanup.test.ts の 1 件は既存の時間依存型失敗）
 - **実行コマンド**: `make test` または `npx vitest run`
 
 ---
