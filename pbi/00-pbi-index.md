@@ -34,9 +34,9 @@
 | 13 | [feat-push-heartbeat-monitor](2026-06-26-13-feat-push-heartbeat-monitor.md) | Push型監視（Dead Man's Switch） | 📋 | ⭐⭐⭐ |
 | 14 | [feat-monitor-edit](2026-06-26-14-feat-monitor-edit.md) | モニター編集UI | ✅ | ⭐ |
 | 15 | [feat-notification-customize](2026-06-26-15-feat-notification-customize.md) | 通知カスタマイズ（再通知間隔・回復通知） | ✅ | ⭐⭐ |
-| 16 | [feat-status-page](2026-06-26-16-feat-status-page.md) | ローカルステータスページ | 🔨 | ⭐⭐ |
+| 16 | [feat-status-page](2026-06-26-16-feat-status-page.md) | ローカルステータスページ | ✅ | ⭐⭐ |
 | 17 | [feat-maintenance-window](2026-06-26-17-feat-maintenance-window.md) | メンテナンス期間設定 | 📋 | ⭐⭐⭐ |
-| 18 | [feat-monitor-tags](2026-06-26-18-feat-monitor-tags.md) | タグ・グルーピング | 🔨 | ⭐⭐ |
+| 18 | [feat-monitor-tags](2026-06-26-18-feat-monitor-tags.md) | タグ・グルーピング | ✅ | ⭐⭐ |
 | 19 | [feat-response-time-threshold](2026-06-26-19-feat-response-time-threshold.md) | レスポンスタイム閾値アラート | ✅ | ⭐ |
 | 20 | [feat-usp-import](2026-06-26-20-feat-usp-import.md) | USPインポート（設定の一括復元） | ✅ | ⭐⭐ |
 | 21 | [feat-badge-display](2026-06-26-21-feat-badge-display.md) | 拡張アイコンバッジ（DOWN件数表示） | ✅ | ⭐ |
@@ -48,8 +48,7 @@
 
 ## 進捗サマリー
 
-- **完了（コミット済）**: 01〜10、12、14〜15、19〜22 → **17件 / 22件**
-- **実装済・未コミット**: 16（ステータスページ）、18（タグ） → **2件**
+- **完了**: 01〜10、12、14〜22 → **19件 / 22件**
 - **未着手**: 13（Push型）、17（メンテナンス） → **2件**
 - **スパイク調査待ち**: 11（SSL証明書） → **1件**
 - **テスト数**: 103件 / 17ファイル（2026-06-27時点。cleanup.test.ts の 1 件は既存の時間依存型失敗）
