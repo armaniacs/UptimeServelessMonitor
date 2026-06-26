@@ -20,6 +20,10 @@
     {
       "resources": ["src/dashboard/index.html"],
       "matches": ["<all_urls>"]
+    },
+    {
+      "resources": ["src/status/index.html"],
+      "matches": ["<all_urls>"]
     }
   ],
   "icons": {

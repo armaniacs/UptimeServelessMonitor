@@ -86,6 +86,11 @@ async function importFromFile() {
   input.click()
 }
 
+function openStatusPage() {
+  const url = chrome.runtime.getURL('src/status/index.html')
+  window.open(url, '_blank')
+}
+
 async function clearAllData() {
   if (!confirm('全データを削除しますか？この操作は元に戻せません。')) return
   const { db } = await import('@/db')
@@ -170,6 +175,18 @@ async function clearAllData() {
     >
       {{ saved ? '保存しました ✓' : '設定を保存' }}
     </button>
+
+    <!-- ステータスページ -->
+    <section class="space-y-2">
+      <h3 class="text-sm font-medium text-gray-300">ステータスページ</h3>
+      <p class="text-xs text-gray-500">現在の稼働状況を閲覧専用のページで確認・共有できます。</p>
+      <button
+        class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm transition"
+        @click="openStatusPage"
+      >
+        ステータスページを開く
+      </button>
+    </section>
 
     <!-- USPエクスポート -->
     <section class="space-y-2">
