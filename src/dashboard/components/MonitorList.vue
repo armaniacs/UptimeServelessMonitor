@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import type { Monitor } from '@/shared/types'
+import { ref, computed, watch, onMounted } from 'vue'
+import type { Monitor, Maintenance } from '@/shared/types'
+import { db } from '@/db'
 import { useMonitors } from '../composables/useMonitors'
 import { useHeartbeats } from '../composables/useHeartbeats'
 import { filterByTag, collectAllTags } from '@/shared/tag-filter'
+import { isInMaintenance } from '@/background/maintenance'
 import MonitorCard from './MonitorCard.vue'
 import AddMonitorModal from './AddMonitorModal.vue'
 import ProbeLog from './ProbeLog.vue'
@@ -13,6 +15,23 @@ const showAddModal = ref(false)
 const editingMonitor = ref<Monitor | null>(null)
 const selectedId = ref<number | null>(null)
 const activeTag = ref<string | null>(null)
+const maintenances = ref<Maintenance[]>([])
+
+async function loadMaintenances() {
+  maintenances.value = await db.maintenances.toArray()
+}
+
+onMounted(() => {
+  loadMaintenances()
+  window.addEventListener('usm-maintenances-changed', loadMaintenances)
+})
+
+const now = ref(Date.now())
+setInterval(() => { now.value = Date.now() }, 60_000)
+
+function isMonitorInMaintenance(monitor: Monitor): boolean {
+  return maintenances.value.some(m => isInMaintenance(m, monitor.id!, now.value))
+}
 
 const allTags = computed(() => collectAllTags(monitors.value))
 const filteredMonitors = computed(() => filterByTag(monitors.value, activeTag.value))
@@ -88,6 +107,7 @@ const { heartbeats: selectedHeartbeats } = useHeartbeats(selectedIdRef)
           :key="monitor.id"
           :monitor="monitor"
           :selected="monitor.id === selectedId"
+          :in-maintenance="isMonitorInMaintenance(monitor)"
           @select="onSelect"
           @toggle="toggleActive"
           @delete="onDelete"

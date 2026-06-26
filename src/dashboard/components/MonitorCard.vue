@@ -8,6 +8,7 @@ import ResponseTimeChart from './ResponseTimeChart.vue'
 const props = defineProps<{
   monitor: Monitor
   selected?: boolean
+  inMaintenance?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -46,6 +47,13 @@ const latestPing = computed(() =>
             'bg-gray-600': latestStatus === null,
           }"
         />
+        <span
+          v-if="inMaintenance"
+          class="text-xs text-yellow-500"
+          title="メンテナンス期間中"
+        >
+          🔧
+        </span>
         <div class="min-w-0">
           <h3 class="font-semibold text-white">{{ monitor.name }}</h3>
           <p class="text-xs text-gray-500 truncate max-w-xs">{{ monitor.url }}</p>

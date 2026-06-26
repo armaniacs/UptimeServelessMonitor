@@ -4,6 +4,7 @@ import type { AppSettings, UshConfig } from '@/shared/types'
 import { DEFAULT_SETTINGS } from '@/shared/types'
 import { buildExportJson } from '@/shared/export'
 import { parseImportJson } from '@/shared/import'
+import MaintenancePanel from './MaintenancePanel.vue'
 
 const emit = defineEmits<{ close: [] }>()
 
@@ -175,6 +176,9 @@ async function clearAllData() {
     >
       {{ saved ? '保存しました ✓' : '設定を保存' }}
     </button>
+
+    <!-- メンテナンス期間 -->
+    <MaintenancePanel />
 
     <!-- ステータスページ -->
     <section class="space-y-2">

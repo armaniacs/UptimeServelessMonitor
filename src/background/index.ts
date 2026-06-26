@@ -5,6 +5,7 @@ import { checkWithRetry } from './retry'
 import { sendReport } from './reporter'
 import { updateBadge } from './badge'
 import { isRecovery, shouldNotify } from './notification'
+import { isInMaintenance } from './maintenance'
 import type { Monitor, AppSettings } from '@/shared/types'
 import { DEFAULT_SETTINGS } from '@/shared/types'
 
@@ -111,6 +112,12 @@ async function runMonitor(monitor: Monitor, settings: AppSettings): Promise<void
 }
 
 async function notifyIfChanged(monitor: Monitor, newStatus: 0 | 1, settings: AppSettings): Promise<void> {
+  // メンテナンス中は通知を抑制する（heartbeatは記録済み）
+  const maintenances = await db.maintenances.toArray()
+  const now = Date.now()
+  const inMaintenance = maintenances.some(m => isInMaintenance(m, monitor.id!, now))
+  if (inMaintenance) return
+
   const recent = await db.heartbeats
     .where('monitor_id')
     .equals(monitor.id!)

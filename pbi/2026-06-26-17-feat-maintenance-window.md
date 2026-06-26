@@ -34,17 +34,17 @@ Scenario: 一時的なメンテナンス（単発）を設定する
 ---
 
 ## 受け入れ基準
-- [ ] `Maintenance` インターフェースを `types.ts` に追加する
+- [x] `Maintenance` インターフェースを `types.ts` に追加する
   - `id?: number`
   - `title: string`
   - `monitor_ids: number[]`（空 = 全モニター対象）
   - `type: 'recurring' | 'once'`
   - 繰り返しの場合: `weekdays: number[]`（0=日〜6=土）, `start_time: string`（"HH:MM"）, `duration_minutes: number`
   - 単発の場合: `start_at: number`（Unix ms）, `end_at: number`
-- [ ] `db/schema.ts` に `maintenances` テーブルを追加する（DBバージョン2）
-- [ ] `background/index.ts` の通知送信前に「現在メンテナンス中か」をチェックする
-- [ ] `SettingsPanel.vue` または専用の `MaintenancePanel.vue` でメンテナンス設定UIを提供する
-- [ ] メンテナンス中のモニターカードにはアイコンで明示する
+- [x] `db/schema.ts` に `maintenances` テーブルを追加する（DBバージョン3 ※PBI-18でversion 2を使用済みのため）
+- [x] `background/index.ts` の通知送信前に「現在メンテナンス中か」をチェックする
+- [x] `SettingsPanel.vue` または専用の `MaintenancePanel.vue` でメンテナンス設定UIを提供する
+- [x] メンテナンス中のモニターカードにはアイコンで明示する
 
 ## テスト戦略
 ### 単体テスト（`tests/unit/maintenance.test.ts`）
@@ -55,7 +55,7 @@ Scenario: 一時的なメンテナンス（単発）を設定する
 
 ## 技術的考慮事項
 - `isInMaintenance(maintenance, monitorId, now)` を純粋関数として実装してテストしやすくする
-- DB version 2 が必要（maintenances テーブル追加）
+- DB version 3 が必要（maintenances テーブル追加。PBI-18 で version 2 を使用済み）
 
 ---
 
@@ -95,7 +95,7 @@ export interface Maintenance {
 
 ファイル: `src/db/schema.ts`
 
-**重要**: Dexie でテーブルを追加するには `version(N).stores(...)` の N を上げて新しいバージョンを追加します。**既存の version(1) は変更しないでください**（本番ユーザーのデータが消えます）。
+**重要**: Dexie でテーブルを追加するには `version(N).stores(...)` の N を上げて新しいバージョンを追加します。**既存の version(1) / version(2) は変更しないでください**（本番ユーザーのデータが消えます）。PBI-18 で version 2 を使用済みなので、メンテナンステーブルは version 3 で追加します。
 
 ```typescript
 import Dexie, { type EntityTable } from 'dexie'
@@ -112,8 +112,13 @@ export class UsmDatabase extends Dexie {
       monitors: '++id, name, type, active',
       heartbeats: '++id, monitor_id, time',
     })
-    // version 2: maintenances テーブルを追加
+    // version 2: optional `tags` field (PBI-18)
     this.version(2).stores({
+      monitors: '++id, name, type, active',
+      heartbeats: '++id, monitor_id, time',
+    })
+    // version 3: maintenances テーブルを追加
+    this.version(3).stores({
       monitors: '++id, name, type, active',
       heartbeats: '++id, monitor_id, time',
       maintenances: '++id',
@@ -294,7 +299,7 @@ const startAt = new Date(startAtStr).getTime()  // startAtStr = "2026-07-01T10:0
 ---
 
 ## Definition of Done
-- [ ] 単体テスト全パス
-- [ ] 既存テスト全パス
-- [ ] メンテナンス設定UIからrecurring/once両方設定できる
-- [ ] メンテナンス期間中に通知が抑制される
+- [x] 単体テスト全パス
+- [x] 既存テスト全パス（PBI-18 関連の cleanup.test.ts 既存失敗を除く）
+- [x] メンテナンス設定UIからrecurring/once両方設定できる
+- [x] メンテナンス期間中に通知が抑制される
