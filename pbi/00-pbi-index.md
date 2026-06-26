@@ -1,6 +1,6 @@
 # USM PBI インデックス
 
-最終更新: 2026-06-26
+最終更新: 2026-06-27
 
 ---
 
@@ -34,9 +34,9 @@
 | 13 | [feat-push-heartbeat-monitor](2026-06-26-13-feat-push-heartbeat-monitor.md) | Push型監視（Dead Man's Switch） | 📋 | ⭐⭐⭐ |
 | 14 | [feat-monitor-edit](2026-06-26-14-feat-monitor-edit.md) | モニター編集UI | ✅ | ⭐ |
 | 15 | [feat-notification-customize](2026-06-26-15-feat-notification-customize.md) | 通知カスタマイズ（再通知間隔・回復通知） | ✅ | ⭐⭐ |
-| 16 | [feat-status-page](2026-06-26-16-feat-status-page.md) | ローカルステータスページ | 📋 | ⭐⭐ |
+| 16 | [feat-status-page](2026-06-26-16-feat-status-page.md) | ローカルステータスページ | 🔨 | ⭐⭐ |
 | 17 | [feat-maintenance-window](2026-06-26-17-feat-maintenance-window.md) | メンテナンス期間設定 | 📋 | ⭐⭐⭐ |
-| 18 | [feat-monitor-tags](2026-06-26-18-feat-monitor-tags.md) | タグ・グルーピング | 📋 | ⭐⭐ |
+| 18 | [feat-monitor-tags](2026-06-26-18-feat-monitor-tags.md) | タグ・グルーピング | 🔨 | ⭐⭐ |
 | 19 | [feat-response-time-threshold](2026-06-26-19-feat-response-time-threshold.md) | レスポンスタイム閾値アラート | ✅ | ⭐ |
 | 20 | [feat-usp-import](2026-06-26-20-feat-usp-import.md) | USPインポート（設定の一括復元） | ✅ | ⭐⭐ |
 | 21 | [feat-badge-display](2026-06-26-21-feat-badge-display.md) | 拡張アイコンバッジ（DOWN件数表示） | ✅ | ⭐ |
@@ -48,25 +48,24 @@
 
 ## 進捗サマリー
 
-- **完了**: 01〜10、12、14〜16、19〜22 → **17件 / 22件**
-- **未着手**: 13（Push型）、16（ステータスページ）、17（メンテナンス）、18（タグ） → **4件**
+- **完了（コミット済）**: 01〜10、12、14〜15、19〜22 → **17件 / 22件**
+- **実装済・未コミット**: 16（ステータスページ）、18（タグ） → **2件**
+- **未着手**: 13（Push型）、17（メンテナンス） → **2件**
 - **スパイク調査待ち**: 11（SSL証明書） → **1件**
-- **テスト数**: 89件 / 15ファイル 全パス（2026-06-26時点）
+- **テスト数**: 103件 / 17ファイル（2026-06-27時点。cleanup.test.ts の 1 件は既存の時間依存型失敗）
 
 ---
 
 ## 残タスクの推奨実装順序
 
 ### 次に着手（価値大・工数中）
-1. **PBI-16** ステータスページ（新HTMLページ＋Vite設定変更）
-2. **PBI-18** タグ・グルーピング（DB変更＋UIが複数箇所）
+1. **PBI-17** メンテナンス期間（DB新テーブル＋時刻ロジック）
 
 ### まとまった時間が必要
-3. **PBI-17** メンテナンス期間（DB新テーブル＋時刻ロジック）
-4. **PBI-13** Push型監視（`onMessageExternal` + manifest変更）
+1. **PBI-13** Push型監視（`onMessageExternal` + manifest変更）
 
 ### スパイク先行が必要
-5. **PBI-11** SSL証明書（MV3 で `webRequest.getSecurityInfo` が使えるか調査が必要）
+1. **PBI-11** SSL証明書（MV3 で `webRequest.getSecurityInfo` が使えるか調査が必要）
 
 ---
 
@@ -88,21 +87,25 @@ src/
 │   ├── types.ts          # Monitor / Heartbeat / AppSettings 型定義
 │   ├── hash.ts           # SHA-256 URL ハッシュ（USH用）
 │   ├── export.ts         # buildExportJson（USP）
-│   └── import.ts         # parseImportJson（USPインポート）
-└── dashboard/
-    ├── App.vue
-    ├── stats-logic.ts    # computeStats（純粋関数）
-    ├── heartbeat-bar-logic.ts
-    ├── response-chart-logic.ts
-    └── components/
-        ├── MonitorList.vue       # 2カラム全体レイアウト
-        ├── MonitorCard.vue       # 1件カード（HeartbeatBar + Chart）+ 編集ボタン
-        ├── ProbeLog.vue          # 右パネル（StatsSummary + タブ切替）
-        ├── StatsSummary.vue      # 統計5カード
-        ├── AddMonitorModal.vue   # モニター追加・編集共用モーダル
-        ├── HeartbeatBar.vue
-        ├── ResponseTimeChart.vue
-        └── SettingsPanel.vue     # DoH・通知・USH・エクスポート・インポート
+│   ├── import.ts         # parseImportJson（USPインポート）
+│   ├── status-logic.ts   # 全体ステータス計算（ステータスページ用）
+│   └── tag-filter.ts     # filterByTag / collectAllTags（PBI-18）
+├── dashboard/
+│   ├── App.vue
+│   ├── stats-logic.ts    # computeStats（純粋関数）
+│   ├── heartbeat-bar-logic.ts
+│   ├── response-chart-logic.ts
+│   └── components/
+│       ├── MonitorList.vue       # 2カラム全体レイアウト
+│       ├── MonitorCard.vue       # 1件カード（HeartbeatBar + Chart）+ 編集ボタン
+│       ├── ProbeLog.vue          # 右パネル（StatsSummary + タブ切替）
+│       ├── StatsSummary.vue      # 統計5カード
+│       ├── AddMonitorModal.vue   # モニター追加・編集共用モーダル
+│       ├── HeartbeatBar.vue
+│       ├── ResponseTimeChart.vue
+│       └── SettingsPanel.vue     # DoH・通知・USH・エクスポート・インポート
+└── status/
+    └── App.vue             # ローカルステータスページ（PBI-16）
 ```
 
 ---
@@ -125,8 +128,9 @@ src/
 | version | 変更内容 |
 |---------|---------|
 | 1 | `monitors` / `heartbeats` 初期スキーマ |
+| 2 | `monitors` に optional `tags` フィールドを追加（PBI-18） |
 
-> **注意**: PBI-10〜22で追加した `keyword` / `max_response_ms` 等のフィールドは optional のため DB version up 不要（Dexie はインデックス定義のみ管理）。新テーブル追加時（PBI-17 `maintenances` 等）に version 2 へ上げる。
+> **注意**: PBI-10〜22で追加した `keyword` / `max_response_ms` 等のフィールドは optional のため DB version up 不要（Dexie はインデックス定義のみ管理）。PBI-17 で `maintenances` テーブルを追加する場合は version 3 へ上げる。
 
 ---
 
@@ -135,7 +139,7 @@ src/
 - **テストフレームワーク**: Vitest v3
 - **DBモック**: `fake-indexeddb/auto`（`tests/setup.ts` で自動適用）
 - **fetchモック**: `vi.stubGlobal('fetch', ...)` をテスト内で使用
-- **現在のテスト数**: 89件（15ファイル）全パス
+- **現在のテスト数**: 103件（17ファイル。cleanup.test.ts の 1 件は既存の時間依存型失敗）
 - **実行コマンド**: `make test` または `npx vitest run`
 
 ---

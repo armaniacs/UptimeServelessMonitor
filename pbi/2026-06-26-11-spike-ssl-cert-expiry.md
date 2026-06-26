@@ -91,40 +91,99 @@ Scenario: 証明書残日数が7日以内のとき危険表示
 
 ---
 
-## 調査手順
+## ジュニア開発者向け: スパイク手順ガイド
 
-```bash
-# 1. chrome.webRequest.getSecurityInfo の MV3 対応状況を確認
-# Chrome拡張 API ドキュメント: chrome.webRequest の MV3 サポート状況
+### このスパイクで「やること」と「やらないこと」
 
-# 2. 実際に MV3 拡張で試す最小コード
+**やること**
+- Chrome拡張のドキュメントを読み、実際に小さなコードを書いて動作確認する
+- 動いた/動かなかった結果をこのPBIファイルに追記する
+
+**やらないこと**
+- 完全な実装をしない（スパイクは調査だけ）
+- 1つの候補が難しそうでも諦めず、次の候補を試す
+
+---
+
+### ステップ1: `chrome.webRequest.getSecurityInfo` を試す（最優先）
+
+まず `manifest.json` に `"webRequest"` パーミッションを一時的に追加して試す:
+
+```json
+// manifest.json の "permissions" に追加
+"permissions": ["alarms", "notifications", "storage", "webRequest"]
+```
+
+次に `src/background/index.ts` に以下を**一時的に**追記して Chrome にリロードし、DevToolsのService Workerコンソールで確認:
+
+```typescript
+// 試験コード（スパイク確認後は削除する）
 chrome.webRequest.onHeadersReceived.addListener(
   async (details) => {
-    const securityInfo = await chrome.webRequest.getSecurityInfo(
-      details.requestId,
-      { certificateChainIncluded: false }
-    )
-    console.log(securityInfo)
+    try {
+      const secInfo = await chrome.webRequest.getSecurityInfo(
+        details.requestId,
+        { certificateChainIncluded: true }
+      )
+      console.log('[SSL Spike]', details.url, secInfo)
+      // secInfo.certificates[0].validityPeriodNsが取れるか確認
+    } catch (e) {
+      console.error('[SSL Spike] Error:', e)
+    }
   },
   { urls: ['https://*/*'] },
   ['responseHeaders']
 )
-# → manifest.json に "webRequest" パーミッション追加が必要
-# → MV3 で webRequest がブロッキングではなく観察のみ可能か確認
 ```
+
+**確認すること:**
+- `secInfo.certificates[0].validityPeriodNs` に値が入るか
+- MV3 の Service Worker で `chrome.webRequest` がそもそも動くか（`chrome.webRequest is not defined` エラーが出ないか）
+- `getSecurityInfo` が非推奨になっていないか
 
 ---
 
-## 実装者向け注記
+### ステップ2: CT ログ API（crt.sh）を試す（候補Bが動かない場合）
 
-### 調査の優先順位
-1. まず Chrome拡張 MV3 の `chrome.webRequest.getSecurityInfo` MDN/Chromeドキュメントを確認
-2. 次に実際にService Worker内で `chrome.webRequest` を使う最小実装を試す
-3. うまくいかなければ CT ログ API（crt.sh等）の実用性を確認
+```typescript
+// crt.sh の非公式 API でドメインの証明書情報を取得する試み
+const domain = 'example.com'
+const resp = await fetch(`https://crt.sh/?q=${domain}&output=json`)
+const certs = await resp.json()
+// 最新の証明書を探して not_after（有効期限）を確認
+const latest = certs.sort((a: any, b: any) =>
+  new Date(b.not_after).getTime() - new Date(a.not_after).getTime()
+)[0]
+console.log('Cert expires:', latest.not_after)
+```
 
-### 注意
-- `webRequest` を追加すると Chrome Web Store の審査が厳しくなる可能性あり
-- `<all_urls>` のhost_permissionsはすでにあるが、`webRequest`パーミッション追加は別途必要
+**確認すること:**
+- レスポンスが返ってくるか（CORS エラーにならないか）
+- `not_after` フィールドに有効期限が入っているか
+- リクエストが遅すぎないか（5秒以内が望ましい）
+
+---
+
+### ステップ3: 結果をこのPBIに追記する
+
+調査結果を以下の形式でこのPBIファイルの末尾に追記すること:
+
+```markdown
+## スパイク結果（YYYY-MM-DD 調査）
+
+### 候補B: webRequest.getSecurityInfo
+- 結果: ✅ 動作した / ❌ 動作しなかった
+- 理由: ...
+- コードサンプル: ...
+
+### 候補E: crt.sh CT ログ
+- 結果: ✅ 動作した / ❌ 動作しなかった
+- 理由: ...
+
+### 結論
+- 採用するアプローチ: ...
+- 次のアクション: 実装PBI作成 / このPBIをCloseする
+```
 
 ---
 
