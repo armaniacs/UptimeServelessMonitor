@@ -1,6 +1,6 @@
 # USM PBI インデックス
 
-最終更新: 2026-06-27
+最終更新: 2026-06-27（PBI-11 スパイク完了）
 
 ---
 
@@ -61,7 +61,7 @@
 （現時点で該当なし）
 
 ### スパイク先行が必要
-1. **PBI-11** SSL証明書（MV3 で `webRequest.getSecurityInfo` が使えるか調査が必要）
+1. **PBI-11** SSL証明書 — スパイク済み。`chrome.webRequest.onHeadersReceived` + `securityInfo` が最有力。実機で `certificates[0]` の有効期限フィールドを確認後、実装 PBI 化 or Close を決定
 
 ---
 

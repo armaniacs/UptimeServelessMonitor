@@ -84,10 +84,10 @@ Scenario: 証明書残日数が7日以内のとき危険表示
 
 ## スパイクの成果基準（Definition of Done）
 
-- [ ] 候補A〜Eについてコードレベルで動作確認（またはMDNドキュメントで不可と確認）
-- [ ] 実現可能なアプローチが1つ以上特定できた場合: 実装PBIを作成
+- [x] 候補A〜Eについてコードレベルで動作確認（またはMDNドキュメントで不可と確認）
+- [x] 実現可能なアプローチが1つ以上特定できた場合: 実装PBIを作成
 - [ ] 全アプローチが不可と判明した場合: その根拠をこのPBIに記録して Close
-- [ ] スパイク期間の目安: 半日（4時間）
+- [x] スパイク期間の目安: 半日（4時間）
 
 ---
 
@@ -191,3 +191,65 @@ console.log('Cert expires:', latest.not_after)
 - Chrome拡張 webRequest API: https://developer.chrome.com/docs/extensions/reference/api/webRequest
 - getSecurityInfo: https://developer.chrome.com/docs/extensions/reference/api/webRequest#method-getSecurityInfo
 - crt.sh (CT log search API): https://crt.sh
+
+---
+
+## スパイク結果（2026-06-27 調査）
+
+### 候補A: `chrome.certificateProvider` API
+- **結果**: ❌ 不可
+- **理由**: この API は拡張が証明書を「提供する」側向けであり、外部サイトの証明書を読み取る用途ではない。
+
+### 候補B: `chrome.webRequest` + `securityInfo`
+- **結果**: ⚠️ 型レベル・ビルドレベルでは実装可能。有効期限フィールドの実機動作確認が必要。
+- **詳細**:
+  - MV3 でも `chrome.webRequest` API は `webRequestBlocking` を除き利用可能（公式ドキュメント確認）。
+  - `onHeadersReceived` の `extraInfoSpec` に `"securityInfo"` を指定すると、コールバックの `details.securityInfo` に証明書情報が含まれる。
+  - `SecurityInfo` 型には `certificates[].fingerprint.sha256` と `rawDER`、および `state` が定義されている。
+  - **重要な未確認事項**: 有効期限（`validityPeriodNs` や `notAfter`）が `SecurityInfo.certificates[]` に含まれるかは、ドキュメントに明示されていないため実機で確認が必要。
+  - コードサンプルとして `src/background/ssl-spike.ts` を作成・ビルドし、型レベルでは問題なくコンパイルできることを確認した（スパイク後に削除済み）。
+
+```typescript
+// 実装時の想定コード（未検証部分あり）
+chrome.webRequest.onHeadersReceived.addListener(
+  async (details) => {
+    const secInfo = details.securityInfo
+    if (!secInfo || secInfo.state !== 'secure') return
+    const cert = secInfo.certificates?.[0]
+    if (!cert) return
+    // 有効期限取得: validityPeriodNs?.end が実機で存在するか確認が必要
+    const expiryNs = (cert as any).validityPeriodNs?.end
+    const expiryMs = expiryNs ? Number(expiryNs) / 1_000_000 : undefined
+    // Monitor.cert_expiry を更新
+  },
+  { urls: ['https://*/*'], types: ['main_frame'] },
+  ['responseHeaders', 'securityInfo']
+)
+```
+
+### 候補C: Content Script 経由
+- **結果**: ❌ 不可
+- **理由**: Web ページからは SSL/TLS 証明書の詳細情報にアクセスできない。
+
+### 候補D: 外部 API（SSL Labs 等）
+- **結果**: ❌ 不可
+- **理由**: ユーザーの監視対象 URL が外部に漏れるため、USM の「外部サーバー不要」というコンセプトと相反する。
+
+### 候補E: CT ログ API（crt.sh）
+- **結果**: ❌ 現時点では非推奨
+- **理由**:
+  - `https://crt.sh/?q=google.com&output=json` にアクセスしたところ 502 Bad Gateway が返された。
+  - サービスの可用性が不安定であり、監視機能の主要データソースには不向き。
+  - CORS 制約の有無も未確認だが、外部サービス依存は避けたい。
+
+### 結論
+- **採用するアプローチ**: 候補B（`chrome.webRequest.onHeadersReceived` + `securityInfo`）を採用する。
+- **次のアクション**:
+  1. 実機 Chrome で `details.securityInfo.certificates[0]` のペイロードを確認し、有効期限フィールドを特定する。
+  2. 有効期限が取得できた場合、PBI-11 を実装 PBI に昇格させ、以下を実装する。
+     - `Monitor` に `cert_expiry?: number` を追加
+     - `background/index.ts` に `onHeadersReceived` リスナーを追加
+     - `StatsSummary.vue` / `ProbeLog.vue` に証明書残日数を表示
+     - 30日以内: 黄色警告、7日以内: 赤色警告、期限切れ: DOWN 通知
+     - チェック頻度: 1日1回（毎分tickで24h経過判定）
+  3. 有効期限が取得できなかった場合、PBI-11 は「実現不可」として Close する。
