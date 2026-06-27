@@ -85,8 +85,8 @@ Scenario: 証明書残日数が7日以内のとき危険表示
 ## スパイクの成果基準（Definition of Done）
 
 - [x] 候補A〜Eについてコードレベルで動作確認（またはMDNドキュメントで不可と確認）
-- [x] 実現可能なアプローチが1つ以上特定できた場合: 実装PBIを作成
-- [ ] 全アプローチが不可と判明した場合: その根拠をこのPBIに記録して Close
+- [ ] 実現可能なアプローチが1つ以上特定できた場合: 実装PBIを作成
+- [x] 全アプローチが不可と判明した場合: その根拠をこのPBIに記録して Close
 - [x] スパイク期間の目安: 半日（4時間）
 
 ---
@@ -243,13 +243,12 @@ chrome.webRequest.onHeadersReceived.addListener(
   - CORS 制約の有無も未確認だが、外部サービス依存は避けたい。
 
 ### 結論
-- **採用するアプローチ**: 候補B（`chrome.webRequest.onHeadersReceived` + `securityInfo`）を採用する。
-- **次のアクション**:
-  1. 実機 Chrome で `details.securityInfo.certificates[0]` のペイロードを確認し、有効期限フィールドを特定する。
-  2. 有効期限が取得できた場合、PBI-11 を実装 PBI に昇格させ、以下を実装する。
-     - `Monitor` に `cert_expiry?: number` を追加
-     - `background/index.ts` に `onHeadersReceived` リスナーを追加
-     - `StatsSummary.vue` / `ProbeLog.vue` に証明書残日数を表示
-     - 30日以内: 黄色警告、7日以内: 赤色警告、期限切れ: DOWN 通知
-     - チェック頻度: 1日1回（毎分tickで24h経過判定）
-  3. 有効期限が取得できなかった場合、PBI-11 は「実現不可」として Close する。
+- **結果**: PBI-11 は **実現不可** と判定する。
+- **理由**:
+  - 実機 Chrome で `onHeadersReceived` に `"securityInfo"` を指定すると、以下のエラーが発生：
+    ```
+    ExtraInfoSpec.securityInfo is allowed only with WebRequestSecurityInfo developer flag
+    ```
+  - これは `chrome://flags/#enable-web-request-security-info` のような開発者フラグを有効にしないと使えない機能である。
+  - 一般ユーザーが Chrome の開発者フラグを変更することは現実的ではなく、USM の監視機能として採用できない。
+- **次のアクション**: PBI-11 を Close する。将来的に Chrome がフラグなしで `securityInfo` を提供するようになれば再検討する。

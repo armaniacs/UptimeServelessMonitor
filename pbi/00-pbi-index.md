@@ -1,6 +1,6 @@
 # USM PBI インデックス
 
-最終更新: 2026-06-27（PBI-11 スパイク完了）
+最終更新: 2026-06-27（PBI-11 実現不可で Close）
 
 ---
 
@@ -12,6 +12,7 @@
 | 🔨 | 実装済・未コミット |
 | 📋 | PBI作成済・未着手 |
 | 🔬 | スパイク（調査PBI） |
+| ❌ | 実現不可・Close |
 
 ---
 
@@ -29,7 +30,7 @@
 | 08 | [feat-data-retention](2026-06-24-08-feat-data-retention.md) | データ保持自動管理（90日/100,000件） | ✅ | — |
 | 09 | [feat-monitor-stats-summary](2026-06-25-09-feat-monitor-stats-summary.md) | 統計サマリー（Ping/稼働率 24h/30d/90d） | ✅ | — |
 | 10 | [feat-keyword-json-monitor](2026-06-26-10-feat-keyword-json-monitor.md) | Keyword / JSON Query / keyword_absent監視 | ✅ | ⭐⭐ |
-| 11 | [spike-ssl-cert-expiry](2026-06-26-11-spike-ssl-cert-expiry.md) | SSL証明書有効期限監視（スパイク調査） | 🔬 | ⭐⭐⭐ |
+| 11 | [spike-ssl-cert-expiry](2026-06-26-11-spike-ssl-cert-expiry.md) | SSL証明書有効期限監視（スパイク調査） | ❌ | ⭐⭐⭐ |
 | 12 | [feat-tcp-port-monitor](2026-06-26-12-feat-tcp-port-monitor.md) | TCP Port監視 | ✅ | ⭐ |
 | 13 | [feat-push-heartbeat-monitor](2026-06-26-13-feat-push-heartbeat-monitor.md) | Push型監視（Dead Man's Switch） | ✅ | ⭐⭐⭐ |
 | 14 | [feat-monitor-edit](2026-06-26-14-feat-monitor-edit.md) | モニター編集UI | ✅ | ⭐ |
@@ -49,6 +50,7 @@
 ## 進捗サマリー
 
 - **完了**: 01〜10、12、14〜22 → **21件 / 22件**
+- **実現不可・Close**: 11（SSL証明書） → **1件**
 - **未着手**: （なし）
 - **スパイク調査待ち**: 11（SSL証明書） → **1件**
 - **テスト数**: 122件 / 19ファイル（2026-06-27時点。cleanup.test.ts の 1 件は既存の時間依存型失敗）
@@ -61,7 +63,7 @@
 （現時点で該当なし）
 
 ### スパイク先行が必要
-1. **PBI-11** SSL証明書 — スパイク済み。`chrome.webRequest.onHeadersReceived` + `securityInfo` が最有力。実機で `certificates[0]` の有効期限フィールドを確認後、実装 PBI 化 or Close を決定
+（現時点で該当なし）
 
 ---
 
