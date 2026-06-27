@@ -1,6 +1,6 @@
 # USM PBI インデックス
 
-最終更新: 2026-06-27（PBI-23/24 USH/USP MVP を追加）
+最終更新: 2026-06-27（PBI は各リポジトリに配置）
 
 ---
 
@@ -42,8 +42,6 @@
 | 20 | [feat-usp-import](2026-06-26-20-feat-usp-import.md) | USPインポート（設定の一括復元） | ✅ | ⭐⭐ |
 | 21 | [feat-badge-display](2026-06-26-21-feat-badge-display.md) | 拡張アイコンバッジ（DOWN件数表示） | ✅ | ⭐ |
 | 22 | [feat-websocket-monitor](2026-06-26-22-feat-websocket-monitor.md) | WebSocket監視 | ✅ | ⭐⭐ |
-| 23 | [feat-ush-mvp](2026-06-27-23-feat-ush-mvp.md) | Uptime Serverless Hub (USH) MVP | 📋 | ⭐⭐⭐ |
-| 24 | [feat-usp-mvp](2026-06-27-24-feat-usp-mvp.md) | Uptime Serverless Probe (USP) MVP | 📋 | ⭐⭐⭐ |
 
 **難易度: ⭐=小（〜半日）、⭐⭐=中（1日）、⭐⭐⭐=大（2日以上 or 不確実性あり）**
 
@@ -51,9 +49,9 @@
 
 ## 進捗サマリー
 
-- **完了**: 01〜10、12、14〜22 → **21件 / 24件**
+- **完了**: 01〜10、12、14〜22 → **21件 / 22件**
 - **実現不可・Close**: 11（SSL証明書） → **1件**
-- **未着手**: 23（USH MVP）、24（USP MVP） → **2件**
+- **未着手**: （なし）
 - **スパイク調査待ち**: 11（SSL証明書） → **1件**
 - **テスト数**: 122件 / 19ファイル（2026-06-27時点。cleanup.test.ts の 1 件は既存の時間依存型失敗）
 
@@ -62,8 +60,7 @@
 ## 残タスクの推奨実装順序
 
 ### 次に着手（価値大・工数中）
-1. **PBI-23** USH MVP（`/v1/report` 受信・SQLite 保存・集計 API）
-2. **PBI-24** USP MVP（Go シングルバイナリ Probe daemon）
+（現時点で該当なし）
 
 ### スパイク先行が必要
 （現時点で該当なし）
