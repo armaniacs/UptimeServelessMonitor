@@ -46,12 +46,15 @@ export interface UshConfig {
   api_key: string
 }
 
+export type RetentionMode = 'compact' | 'extended'
+
 export interface AppSettings {
   ush?: UshConfig
   doh_provider: string
   doh_enabled: boolean
   notify_re_alert_minutes: number   // 0 = 毎回通知
   notify_on_recovery: boolean
+  retention_mode: RetentionMode
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -59,4 +62,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   doh_enabled: true,
   notify_re_alert_minutes: 0,
   notify_on_recovery: true,
+  retention_mode: 'extended',
 }

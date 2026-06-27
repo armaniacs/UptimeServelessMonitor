@@ -32,6 +32,7 @@ function save() {
     doh_provider: settings.value.doh_provider,
     notify_re_alert_minutes: settings.value.notify_re_alert_minutes,
     notify_on_recovery: settings.value.notify_on_recovery,
+    retention_mode: settings.value.retention_mode,
   }
   if (ushEndpoint.value.trim() && ushApiKey.value.trim()) {
     toSave.ush = { endpoint: ushEndpoint.value.trim(), api_key: ushApiKey.value.trim() }
@@ -152,6 +153,30 @@ async function clearAllData() {
         <input v-model="settings.notify_on_recovery" type="checkbox" class="accent-green-500" />
         回復時に通知する
       </label>
+    </section>
+
+    <!-- データ保持ポリシー -->
+    <section class="space-y-3">
+      <h3 class="text-sm font-medium text-gray-300">データ保持ポリシー</h3>
+      <div class="space-y-2">
+        <label class="flex items-start gap-3 text-sm text-gray-400 cursor-pointer">
+          <input type="radio" value="extended" v-model="settings.retention_mode" class="mt-0.5 accent-green-500" />
+          <span>
+            <span class="text-white font-medium">拡張（15ヶ月）</span>
+            <span class="text-gray-500 ml-1">推奨</span>
+            <br />
+            <span class="text-xs">直近7日は生データ、7〜90日は1時間集約、90日〜15ヶ月は1日集約、15ヶ月超は1週間集約</span>
+          </span>
+        </label>
+        <label class="flex items-start gap-3 text-sm text-gray-400 cursor-pointer">
+          <input type="radio" value="compact" v-model="settings.retention_mode" class="mt-0.5 accent-green-500" />
+          <span>
+            <span class="text-white font-medium">コンパクト（90日削除）</span>
+            <br />
+            <span class="text-xs">直近7日は生データ、7〜90日は1時間集約、90日超は削除</span>
+          </span>
+        </label>
+      </div>
     </section>
 
     <!-- USH連携 -->

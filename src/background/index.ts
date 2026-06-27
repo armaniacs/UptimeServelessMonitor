@@ -8,7 +8,7 @@ import { isRecovery, shouldNotify } from './notification'
 import { isInMaintenance } from './maintenance'
 import { handlePushHeartbeat, checkPushTimeout } from './push'
 import type { Monitor, AppSettings } from '@/shared/types'
-import { DEFAULT_SETTINGS } from '@/shared/types'
+import { getSettings } from '@/shared/settings'
 
 const ALARM_NAME = 'usm-tick'
 const MAX_ATTEMPTS = 3
@@ -89,7 +89,7 @@ async function runMonitoringCycle(): Promise<void> {
   const activeMonitors = monitors.filter(m => m.active)
   const settings = await getSettings()
   await Promise.allSettled(activeMonitors.map(m => runMonitor(m, settings)))
-  await db.heartbeatsRollup()
+  await db.heartbeatsRollup(Date.now(), settings.retention_mode)
   await updateBadge()
 }
 
@@ -194,10 +194,3 @@ async function notifyIfChanged(monitor: Monitor, newStatus: 0 | 1, settings: App
   }
 }
 
-async function getSettings(): Promise<AppSettings> {
-  return new Promise(resolve => {
-    chrome.storage.local.get('settings', result => {
-      resolve({ ...DEFAULT_SETTINGS, ...(result['settings'] ?? {}) })
-    })
-  })
-}

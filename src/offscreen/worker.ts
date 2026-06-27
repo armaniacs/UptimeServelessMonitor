@@ -8,13 +8,15 @@
 import { initSQLite, isOpfsSupported } from '@subframe7536/sqlite-wasm'
 import { useOpfsStorage } from '@subframe7536/sqlite-wasm/opfs'
 import type { DbRequest, DbResponse, DexieDump } from './protocol'
-import type { Monitor, Heartbeat, Maintenance } from '@/shared/types'
+import type { Monitor, Heartbeat, Maintenance, RetentionMode } from '@/shared/types'
 
 const DB_PATH = 'usm.sqlite'
-const ROLLUP_DAYS = 7
-const RETENTION_DAYS = 90
+const ROLLUP_DAYS  = 7
+const HOURLY_DAYS  = 90
+const DAILY_MONTHS = 15
 const HOUR = 60 * 60 * 1000
-const DAY = 24 * HOUR
+const DAY  = 24 * HOUR
+const WEEK = 7 * DAY
 
 type SQLiteDB = Awaited<ReturnType<typeof initSQLite>>
 type Row = Record<string, unknown>
@@ -71,6 +73,30 @@ async function getDb(): Promise<SQLiteDB> {
     )
   `)
   await _db.run(`CREATE INDEX IF NOT EXISTS idx_hh_monitor_hour ON heartbeats_hourly (monitor_id, hour)`)
+  await _db.run(`
+    CREATE TABLE IF NOT EXISTS heartbeats_daily (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      monitor_id  INTEGER NOT NULL,
+      day         INTEGER NOT NULL,
+      avg_ping_ms REAL    NOT NULL,
+      up_count    INTEGER NOT NULL,
+      total_count INTEGER NOT NULL,
+      UNIQUE (monitor_id, day)
+    )
+  `)
+  await _db.run(`CREATE INDEX IF NOT EXISTS idx_hd_monitor_day ON heartbeats_daily (monitor_id, day)`)
+  await _db.run(`
+    CREATE TABLE IF NOT EXISTS heartbeats_weekly (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      monitor_id  INTEGER NOT NULL,
+      week        INTEGER NOT NULL,
+      avg_ping_ms REAL    NOT NULL,
+      up_count    INTEGER NOT NULL,
+      total_count INTEGER NOT NULL,
+      UNIQUE (monitor_id, week)
+    )
+  `)
+  await _db.run(`CREATE INDEX IF NOT EXISTS idx_hw_monitor_week ON heartbeats_weekly (monitor_id, week)`)
   await _db.run(`
     CREATE TABLE IF NOT EXISTS maintenances (
       id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -210,9 +236,10 @@ async function handle(req: DbRequest): Promise<DbResponse> {
       }
 
       case 'heartbeats.query': {
+        const { monitor_id, since, mode } = req
         const raw = await db.run(
           'SELECT id, monitor_id, status, ping_ms, message, time FROM heartbeats WHERE monitor_id = ? AND time >= ? ORDER BY time ASC',
-          [req.monitor_id, req.since]
+          [monitor_id, since]
         )
         const hourly = await db.run(
           `SELECT id, monitor_id,
@@ -220,13 +247,32 @@ async function handle(req: DbRequest): Promise<DbResponse> {
              CAST(avg_ping_ms AS INTEGER) AS ping_ms,
              'hourly' AS message,
              hour AS time
-           FROM heartbeats_hourly
-           WHERE monitor_id = ? AND hour >= ?
-           ORDER BY hour ASC`,
-          [req.monitor_id, req.since]
+           FROM heartbeats_hourly WHERE monitor_id = ? AND hour >= ? ORDER BY hour ASC`,
+          [monitor_id, since]
         )
-        const merged = [...(hourly ?? []), ...(raw ?? [])]
-          .sort((a, b) => (a.time as number) - (b.time as number))
+        let merged = [...(hourly ?? []), ...(raw ?? [])]
+        if (mode === 'extended') {
+          const daily = await db.run(
+            `SELECT id, monitor_id,
+               CASE WHEN up_count = total_count THEN 1 ELSE 0 END AS status,
+               CAST(avg_ping_ms AS INTEGER) AS ping_ms,
+               'daily' AS message,
+               day AS time
+             FROM heartbeats_daily WHERE monitor_id = ? AND day >= ? ORDER BY day ASC`,
+            [monitor_id, since]
+          )
+          const weekly = await db.run(
+            `SELECT id, monitor_id,
+               CASE WHEN up_count = total_count THEN 1 ELSE 0 END AS status,
+               CAST(avg_ping_ms AS INTEGER) AS ping_ms,
+               'weekly' AS message,
+               week AS time
+             FROM heartbeats_weekly WHERE monitor_id = ? AND week >= ? ORDER BY week ASC`,
+            [monitor_id, since]
+          )
+          merged = [...(weekly ?? []), ...(daily ?? []), ...merged]
+        }
+        merged.sort((a, b) => (a.time as number) - (b.time as number))
         return { ok: true, data: merged.map(rowToHeartbeat) }
       }
 
@@ -239,24 +285,46 @@ async function handle(req: DbRequest): Promise<DbResponse> {
       }
 
       case 'heartbeats.rollup': {
-        const cutoff7d = req.now - ROLLUP_DAYS * DAY
-        const cutoff90d = req.now - RETENTION_DAYS * DAY
+        const { now, mode } = req
+        const cutoff7d  = now - ROLLUP_DAYS  * DAY
+        const cutoff90d = now - HOURLY_DAYS  * DAY
+        const cutoff15m = now - DAILY_MONTHS * 30 * DAY
 
+        // Step1-2: 生データ → hourly（PBI-25 から継続）
         await db.run(`
           INSERT OR IGNORE INTO heartbeats_hourly (monitor_id, hour, avg_ping_ms, up_count, total_count)
-          SELECT
-            monitor_id,
-            (time / ${HOUR}) * ${HOUR} AS hour,
-            AVG(ping_ms)               AS avg_ping_ms,
-            SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS up_count,
-            COUNT(*)                   AS total_count
-          FROM heartbeats
-          WHERE time < ?
+          SELECT monitor_id, (time / ${HOUR}) * ${HOUR} AS hour,
+            AVG(ping_ms), SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END), COUNT(*)
+          FROM heartbeats WHERE time < ?
           GROUP BY monitor_id, hour
         `, [cutoff7d])
-
         await db.run('DELETE FROM heartbeats WHERE time < ?', [cutoff7d])
-        await db.run('DELETE FROM heartbeats_hourly WHERE hour < ?', [cutoff90d])
+
+        if (mode === 'extended') {
+          // Step3: hourly → daily（90日超）
+          await db.run(`
+            INSERT OR IGNORE INTO heartbeats_daily (monitor_id, day, avg_ping_ms, up_count, total_count)
+            SELECT monitor_id, (hour / ${DAY}) * ${DAY} AS day,
+              AVG(avg_ping_ms), SUM(up_count), SUM(total_count)
+            FROM heartbeats_hourly WHERE hour < ?
+            GROUP BY monitor_id, day
+          `, [cutoff90d])
+          await db.run('DELETE FROM heartbeats_hourly WHERE hour < ?', [cutoff90d])
+
+          // Step4: daily → weekly（15ヶ月超）
+          await db.run(`
+            INSERT OR IGNORE INTO heartbeats_weekly (monitor_id, week, avg_ping_ms, up_count, total_count)
+            SELECT monitor_id, (day / ${WEEK}) * ${WEEK} AS week,
+              AVG(avg_ping_ms), SUM(up_count), SUM(total_count)
+            FROM heartbeats_daily WHERE day < ?
+            GROUP BY monitor_id, week
+          `, [cutoff15m])
+          await db.run('DELETE FROM heartbeats_daily WHERE day < ?', [cutoff15m])
+
+        } else {
+          // compact: hourly を 90日で削除（daily/weekly に触れない）
+          await db.run('DELETE FROM heartbeats_hourly WHERE hour < ?', [cutoff90d])
+        }
 
         return { ok: true, data: null }
       }

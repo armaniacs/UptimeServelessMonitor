@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { sqliteClient as db } from '@/db/sqlite-client'
+import { getSettings } from '@/shared/settings'
 import { computeStats } from '@/dashboard/stats-logic'
 import { computeOverallStatus } from '@/shared/status-logic'
 import HeartbeatBar from '@/dashboard/components/HeartbeatBar.vue'
@@ -9,16 +10,18 @@ import type { Monitor, Heartbeat } from '@/shared/types'
 const monitors = ref<Monitor[]>([])
 const heartbeatsMap = ref<Map<number, Heartbeat[]>>(new Map())
 
-const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000
+const FIFTEEN_MONTHS_MS = 15 * 30 * 24 * 60 * 60 * 1000
 const REFRESH_INTERVAL_MS = 30_000
 
 async function refresh() {
   const all = await db.monitorsGetAll()
   monitors.value = all.filter(m => m.active)
+  const settings = await getSettings()
+  const mode = settings.retention_mode
   const map = new Map<number, Heartbeat[]>()
-  const cutoff = Date.now() - NINETY_DAYS_MS
+  const cutoff = Date.now() - FIFTEEN_MONTHS_MS
   for (const m of monitors.value) {
-    const hbs = await db.heartbeatsQuery(m.id!, cutoff)
+    const hbs = await db.heartbeatsQuery(m.id!, cutoff, mode)
     map.set(m.id!, hbs)
   }
   heartbeatsMap.value = map

@@ -1,4 +1,4 @@
-import type { Monitor, Heartbeat, Maintenance } from '@/shared/types'
+import type { Monitor, Heartbeat, Maintenance, RetentionMode } from '@/shared/types'
 
 export type DbRequest =
   | { type: 'monitors.getAll' }
@@ -6,9 +6,9 @@ export type DbRequest =
   | { type: 'monitors.update'; id: number; payload: Partial<Monitor> }
   | { type: 'monitors.delete'; id: number }
   | { type: 'heartbeats.add'; payload: Omit<Heartbeat, 'id'> }
-  | { type: 'heartbeats.query'; monitor_id: number; since: number }
+  | { type: 'heartbeats.query'; monitor_id: number; since: number; mode: RetentionMode }
   | { type: 'heartbeats.recent'; monitor_id: number; limit: number }
-  | { type: 'heartbeats.rollup'; now: number }
+  | { type: 'heartbeats.rollup'; now: number; mode: RetentionMode }
   | { type: 'maintenances.getAll' }
   | { type: 'maintenances.add'; payload: Omit<Maintenance, 'id'> }
   | { type: 'maintenances.update'; id: number; payload: Partial<Maintenance> }

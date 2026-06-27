@@ -6,7 +6,7 @@
 
 import type { DbInterface } from './interface'
 import type { DbRequest, DbResponse, OffscreenMessage } from '@/offscreen/protocol'
-import type { Monitor, Heartbeat, Maintenance } from '@/shared/types'
+import type { Monitor, Heartbeat, Maintenance, RetentionMode } from '@/shared/types'
 
 let _offscreenReady = false
 
@@ -51,14 +51,14 @@ export const sqliteClient: DbInterface = {
 
   heartbeatsAdd: (heartbeat) => send<Heartbeat>({ type: 'heartbeats.add', payload: heartbeat }),
 
-  heartbeatsQuery: (monitor_id, since) =>
-    send<Heartbeat[]>({ type: 'heartbeats.query', monitor_id, since }),
+  heartbeatsQuery: (monitor_id, since, mode) =>
+    send<Heartbeat[]>({ type: 'heartbeats.query', monitor_id, since, mode }),
 
   heartbeatsRecent: (monitor_id, limit) =>
     send<Heartbeat[]>({ type: 'heartbeats.recent', monitor_id, limit }),
 
-  heartbeatsRollup: (now = Date.now()) =>
-    send<void>({ type: 'heartbeats.rollup', now }),
+  heartbeatsRollup: (now, mode) =>
+    send<void>({ type: 'heartbeats.rollup', now, mode }),
 
   maintenancesGetAll: () => send<Maintenance[]>({ type: 'maintenances.getAll' }),
 

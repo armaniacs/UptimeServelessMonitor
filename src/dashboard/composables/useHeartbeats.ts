@@ -1,8 +1,9 @@
 import { ref, onMounted, onUnmounted, watch, type Ref } from 'vue'
 import { sqliteClient as db } from '@/db/sqlite-client'
+import { getSettings } from '@/shared/settings'
 import type { Heartbeat } from '@/shared/types'
 
-const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000
+const FIFTEEN_MONTHS_MS = 15 * 30 * 24 * 60 * 60 * 1000
 const POLL_INTERVAL_MS = 10_000
 
 export function useHeartbeats(monitorId: number | Ref<number>) {
@@ -21,8 +22,10 @@ export function useHeartbeats(monitorId: number | Ref<number>) {
       loading.value = false
       return
     }
-    const cutoff = Date.now() - NINETY_DAYS_MS
-    heartbeats.value = await db.heartbeatsQuery(id, cutoff)
+    const settings = await getSettings()
+    const mode = settings.retention_mode
+    const cutoff = Date.now() - FIFTEEN_MONTHS_MS
+    heartbeats.value = await db.heartbeatsQuery(id, cutoff, mode)
     loading.value = false
   }
 
