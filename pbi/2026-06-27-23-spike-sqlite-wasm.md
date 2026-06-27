@@ -27,7 +27,11 @@
 **アーキテクチャ上の重要な発見**:
 - SAH Pool VFS は同時アクセス不可のため、ダッシュボード・ステータスページは **SW メッセージ経由** でデータを取得するアーキテクチャに変更が必要
 
-**判断**: PBI-24 は条件付きで進める。残タスクとして Chrome 拡張実機での OPFS 動作確認が必要（DevTools から `chrome.runtime.sendMessage({ type: 'spike-sqlite' }, console.log)` を実行）。
+**実機検証結果**: `@sqlite.org/sqlite-wasm`（SAH Pool VFS）は SW で動作不可。`createSyncAccessHandle` は Dedicated Worker 専用 API のため。
+
+**正解アーキテクチャ（yasumaroリポジトリより確認）**: Offscreen Document → Worker → `@subframe7536/sqlite-wasm` + `OPFSCoopSyncVFS`
+
+**判断**: PBI-24 はライブラリと構成を刷新して進める（`@subframe7536/sqlite-wasm` + Offscreen Document 採用）。
 
 ---
 
@@ -93,7 +97,7 @@ Scenario: SW 再起動後も OPFS のデータが保持される
 - [x] ダッシュボードページからのデータアクセス方針が決定された → **SW メッセージ経由**
 - [x] 移行戦略の概要（Dexie→SQLite）が文書化された
 - [x] 調査結果を踏まえた PBI-24 の着手可否が判断された → **条件付きで進める**
-- [ ] Chrome 拡張実機で `installOpfsSAHPoolVfs` の動作確認（DevTools から `spike-sqlite` メッセージ送信）
+- [x] Chrome 拡張実機で `installOpfsSAHPoolVfs` を検証 → **SW では動作不可**（`createSyncAccessHandle` 不在）と確認。Offscreen Document + Worker 方式に方針転換。
 
 ---
 
@@ -162,15 +166,51 @@ Scenario: SW 再起動後も OPFS のデータが保持される
 
 ---
 
-### 判断: **PBI-24 は条件付きで進める**
+### 1. OPFS SAH Pool VFS（`@sqlite.org/sqlite-wasm`）の実機結果
 
-**進める条件**: Chrome 拡張実機で `installOpfsSAHPoolVfs` が SW コンテキストで正常に初期化できることを確認次第。
+実機確認で判明した追加の障壁：
 
-**最大リスク**: SAH Pool VFS が Chrome MV3 SW の制約（COOP/COEP なし）で動かない場合。その場合は in-memory SQLite + IndexedDB への定期的な永続化という代替アーキテクチャも検討。
+1. **`window is not defined`** — パッケージ内部が裸の `window.dispatchEvent` を参照。`globalThis.window = globalThis` で回避
+2. **Vite dynamic import の `window.dispatchEvent`** — SW でクラッシュ。static import に変更で回避
+3. **CSP: `wasm-unsafe-eval` 不足** — `manifest.json` に `content_security_policy.extension_pages` を追加で解決
+4. **`Missing required OPFS APIs.`** ← **最終的な障壁**
+
+SAH Pool VFS は内部で `FileSystemFileHandle.prototype.createSyncAccessHandle` を要求する（line 13622 / 15632）。この API は **Dedicated Worker（`DedicatedWorkerGlobalScope`）内でのみ使用可能**であり、Service Worker では利用できない。**`@sqlite.org/sqlite-wasm` の全 OPFS VFS は SW で動作しない。**
+
+---
+
+### 2. 正解アーキテクチャ（yasumaro リポジトリより確認）
+
+参考: https://github.com/armaniacs/yasumaro — 同じ Chrome MV3 + SQLite Wasm + OPFS 構成を実装済み。
+
+```
+Service Worker
+    ↓ chrome.runtime.sendMessage / postMessage
+Offscreen Document（MV3 専用バックグラウンド DOM）
+    ↓ new Worker()
+    Worker（Dedicated Worker: createSyncAccessHandle が使える）
+        @subframe7536/sqlite-wasm + OPFSCoopSyncVFS
+        ↓
+        OPFS（永続 SQLite DB）
+```
+
+- **`@subframe7536/sqlite-wasm`** は `useOpfsStorage()` で `OPFSCoopSyncVFS` を Worker 内で使う設計
+- **Offscreen Document** は MV3 の `chrome.offscreen.createDocument()` で生成するバックグラウンド DOM。Worker 生成が可能
+- SW → Offscreen は `chrome.runtime.sendMessage` / `postMessage` で橋渡し
+- COOP/COEP ヘッダー不要、`SharedArrayBuffer` 不要
+
+### 判断: **PBI-24 はアーキテクチャを刷新して進める**
+
+`@sqlite.org/sqlite-wasm` は不採用。代わりに：
+- ライブラリ: `@subframe7536/sqlite-wasm`
+- 永続化: Offscreen Document → Worker → OPFSCoopSyncVFS
+- SW は DB に直接触れず、Offscreen 経由でメッセージパッシング
 
 **アーキテクチャ変更点（PBI-24 で対応）**:
-- ダッシュボード / ステータスページは SW メッセージ経由でデータ取得に変更
-- `src/db/index.ts` のインターフェース維持は困難 → メッセージパッシング API 設計が必要
+- `offscreen/` ディレクトリと Offscreen Document を新設
+- SW は `chrome.offscreen` パーミッションを取得し、Offscreen に DB 操作を委譲
+- ダッシュボード / ステータスページも Offscreen 経由でデータ取得（または既存 Dexie を読み続け、書き込みのみ SQLite に切り替え）
+- `chrome.offscreen` パーミッションを `manifest.json` に追加が必要
 
 ---
 
