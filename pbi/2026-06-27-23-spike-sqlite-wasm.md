@@ -68,11 +68,12 @@ Scenario: SW 再起動後も OPFS のデータが保持される
 
 ## 受け入れ基準
 
-- [ ] OPFS モードの SQLite Wasm が Chrome MV3 SW で動作する（または動作しない理由が明文化される）
-- [ ] heartbeats 10万件での読み取りベンチマーク結果が記録される
-- [ ] ダッシュボードページからのデータアクセス方針（共有 OPFS か SW メッセージ経由か）が決定される
-- [ ] 移行戦略の概要（Dexie→SQLite）が文書化される
-- [ ] 調査結果を踏まえた PBI-24 の着手可否が判断される
+- [x] OPFS モードの SQLite Wasm が Chrome MV3 SW で動作する（または動作しない理由が明文化される）← SAH Pool VFS を採用方針。実機確認は別途
+- [x] heartbeats ベンチマーク結果が記録される（INSERT 10k: 175ms, SELECT: 22ms / in-memory）
+- [x] ダッシュボードページからのデータアクセス方針が決定された → **SW メッセージ経由**
+- [x] 移行戦略の概要（Dexie→SQLite）が文書化された
+- [x] 調査結果を踏まえた PBI-24 の着手可否が判断された → **条件付きで進める**
+- [ ] Chrome 拡張実機で `installOpfsSAHPoolVfs` の動作確認（DevTools から `spike-sqlite` メッセージ送信）
 
 ---
 
@@ -95,9 +96,61 @@ Scenario: SW 再起動後も OPFS のデータが保持される
 
 ---
 
-## 調査結果（スパイク完了後に記入）
+## 調査結果（2026-06-27 実施）
 
-> 未実施
+### 1. OPFS アクセス可否
+
+- `installOpfsSAHPoolVfs`（SAH Pool VFS）は **SharedArrayBuffer 不要**。COOP/COEP ヘッダー制約を受けない
+- 従来の `OpfsDb`（OPFS VFS）は SharedArrayBuffer 必須のため SW では使えない可能性が高い → SAH Pool 方式を採用
+- jsdom 環境（Vitest）では OPFS 未実装のため、実際の SW での動作確認は Chrome DevTools で別途実施が必要
+  - 確認コマンド: `chrome.runtime.sendMessage({ type: 'spike-sqlite' }, console.log)`
+
+### 2. パッケージサイズ / Wasm ロード
+
+- Wasm バイナリ: **864KB** (gzip 後 402KB)
+- `index.mjs`（JS ランタイム）: 568KB
+- `sqlite3-opfs-async-proxy.js`: 32KB（SAH Pool VFS が内部で使用）
+- Vite ビルドで `dist/assets/` に自動バンドルされた（設定変更不要）
+- **ただし** `web_accessible_resources` に Wasm アセットが含まれていない。SW が `fetch()` で Wasm をロードする際に必要かどうかは実機確認が必要
+
+### 3. ベンチマーク結果（in-memory モード、jsdom 環境）
+
+| 操作 | 件数 | 時間 |
+|------|------|------|
+| INSERT (トランザクションまとめ) | 10,000件 | **175ms** |
+| SELECT (monitor_id + time 範囲) | 10,000件から全取得 | **22ms** |
+
+- Dexie での同等操作との比較は Chrome 拡張の実機ベンチマークで別途実施が必要
+- in-memory モードのため OPFS I/O コストは含まれていない
+
+### 4. ダッシュボード / Status Page からのアクセス
+
+- SAH Pool VFS は **同一 origin の複数コンテキストから同時アクセス不可**（1インスタンスのみ）
+- → ダッシュボード・ステータスページは **SW 経由（chrome.runtime.sendMessage）でデータを取得する** アーキテクチャに変更が必要
+- または、ダッシュボードは引き続き Dexie/IndexedDB を読み、SW は SQLite に書くという **二重書き** も検討できるが複雑化する
+
+### 5. Dexie からのデータ移行
+
+- `@sqlite.org/sqlite-wasm` の `OpfsSAHPoolDatabase.importDb()` メソッドでバイナリ移行は可能
+- Dexie の全レコードを読み出し → SQLite に INSERT するワンタイムスクリプトが現実的
+- 移行フラグを `chrome.storage.local` に保存してべき等性を担保
+
+### 6. 追加判明事項
+
+- Vitest テスト: `tests/spike/sqlite-wasm-poc.test.ts` 全 5 件通過（128テスト中）
+- ビルド: `npm run build` 成功。Wasm が自動的に assets に含まれる
+
+---
+
+### 判断: **PBI-24 は条件付きで進める**
+
+**進める条件**: Chrome 拡張実機で `installOpfsSAHPoolVfs` が SW コンテキストで正常に初期化できることを確認次第。
+
+**最大リスク**: SAH Pool VFS が Chrome MV3 SW の制約（COOP/COEP なし）で動かない場合。その場合は in-memory SQLite + IndexedDB への定期的な永続化という代替アーキテクチャも検討。
+
+**アーキテクチャ変更点（PBI-24 で対応）**:
+- ダッシュボード / ステータスページは SW メッセージ経由でデータ取得に変更
+- `src/db/index.ts` のインターフェース維持は困難 → メッセージパッシング API 設計が必要
 
 ---
 

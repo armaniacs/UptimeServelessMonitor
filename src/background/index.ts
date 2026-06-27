@@ -45,12 +45,20 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 })
 
 // ダッシュボードからの即時実行リクエスト（新規モニター登録時など）
-chrome.runtime.onMessage.addListener((msg) => {
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === 'run-now') {
     void runMonitoringCycle()
   }
   if (msg?.type === 'push' && typeof msg.token === 'string') {
     void handlePushHeartbeat(msg.token)
+  }
+  // PBI-23 スパイク: DevTools から実行するベンチマーク
+  if (msg?.type === 'spike-sqlite') {
+    import('@/spike/sqlite-poc').then(({ runSpike }) => runSpike()).then(result => {
+      console.log('[USM spike]', result)
+      sendResponse(result)
+    })
+    return true // 非同期 sendResponse
   }
 })
 
