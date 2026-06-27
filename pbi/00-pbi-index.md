@@ -42,6 +42,8 @@
 | 20 | [feat-usp-import](2026-06-26-20-feat-usp-import.md) | USPインポート（設定の一括復元） | ✅ | ⭐⭐ |
 | 21 | [feat-badge-display](2026-06-26-21-feat-badge-display.md) | 拡張アイコンバッジ（DOWN件数表示） | ✅ | ⭐ |
 | 22 | [feat-websocket-monitor](2026-06-26-22-feat-websocket-monitor.md) | WebSocket監視 | ✅ | ⭐⭐ |
+| 23 | [spike-sqlite-wasm](2026-06-27-23-spike-sqlite-wasm.md) | SQLite Wasm 導入スパイク（OPFS / 時系列性能検証） | 📋 | 🔬 |
+| 24 | [feat-sqlite-wasm-migration](2026-06-27-24-feat-sqlite-wasm-migration.md) | SQLite Wasm へのDB移行（Dexie + IndexedDB 置き換え） | 📋 | ⭐⭐⭐⭐ |
 
 **難易度: ⭐=小（〜半日）、⭐⭐=中（1日）、⭐⭐⭐=大（2日以上 or 不確実性あり）**
 
