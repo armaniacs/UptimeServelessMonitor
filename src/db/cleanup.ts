@@ -1,13 +1,14 @@
 import type { UsmDatabase } from './schema'
 
 const RETENTION_DAYS = 90
-const DEFAULT_MAX_PER_MONITOR = 100_000
+export const DEFAULT_MAX_PER_MONITOR = 100_000
 
 export async function pruneHeartbeats(
   db: UsmDatabase,
-  maxPerMonitor = DEFAULT_MAX_PER_MONITOR
+  maxPerMonitor = DEFAULT_MAX_PER_MONITOR,
+  now = Date.now()
 ): Promise<void> {
-  const cutoff = Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000
+  const cutoff = now - RETENTION_DAYS * 24 * 60 * 60 * 1000
 
   await db.heartbeats.where('time').below(cutoff).delete()
 

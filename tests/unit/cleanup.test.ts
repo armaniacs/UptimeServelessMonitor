@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { UsmDatabase } from '@/db/schema'
-import { pruneHeartbeats } from '@/db/cleanup'
+import { pruneHeartbeats, DEFAULT_MAX_PER_MONITOR } from '@/db/cleanup'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -20,14 +20,14 @@ describe('pruneHeartbeats', () => {
       { monitor_id: 1, status: 1, ping_ms: 100, message: 'ok', time: now - 91 * DAY },
       { monitor_id: 1, status: 1, ping_ms: 100, message: 'ok', time: now - 89 * DAY },
     ])
-    await pruneHeartbeats(db)
+    await pruneHeartbeats(db, DEFAULT_MAX_PER_MONITOR, now)
     expect(await db.heartbeats.count()).toBe(1)
   })
 
   it('90日ちょうどのレコードは残す', async () => {
     const now = Date.now()
     await db.heartbeats.add({ monitor_id: 1, status: 1, ping_ms: 100, message: 'ok', time: now - 90 * DAY })
-    await pruneHeartbeats(db)
+    await pruneHeartbeats(db, DEFAULT_MAX_PER_MONITOR, now)
     expect(await db.heartbeats.count()).toBe(1)
   })
 
@@ -41,7 +41,7 @@ describe('pruneHeartbeats', () => {
       time: now - (15 - i) * 1000,
     }))
     await db.heartbeats.bulkAdd(entries)
-    await pruneHeartbeats(db, 10)
+    await pruneHeartbeats(db, 10, now)
     const remaining = await db.heartbeats.where('monitor_id').equals(1).count()
     expect(remaining).toBeLessThanOrEqual(10)
   })
@@ -52,7 +52,7 @@ describe('pruneHeartbeats', () => {
       { monitor_id: 1, status: 1, ping_ms: 100, message: 'ok', time: now - 1000 },
       { monitor_id: 1, status: 1, ping_ms: 100, message: 'ok', time: now - 2000 },
     ])
-    await pruneHeartbeats(db, 100)
+    await pruneHeartbeats(db, 100, now)
     expect(await db.heartbeats.count()).toBe(2)
   })
 
@@ -63,7 +63,7 @@ describe('pruneHeartbeats', () => {
       { monitor_id: 1, status: 1, ping_ms: 100, message: 'ok', time: now - 1000 },
       { monitor_id: 2, status: 1, ping_ms: 100, message: 'ok', time: now - 2000 },
     ])
-    await pruneHeartbeats(db, 100)
+    await pruneHeartbeats(db, 100, now)
     expect(await db.heartbeats.where('monitor_id').equals(1).count()).toBe(1)
     expect(await db.heartbeats.where('monitor_id').equals(2).count()).toBe(1)
   })
