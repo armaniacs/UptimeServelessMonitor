@@ -1,0 +1,344 @@
+/**
+ * Dedicated Worker — SQLite + OPFS via @subframe7536/sqlite-wasm + OPFSCoopSyncVFS
+ *
+ * MUST run inside a Dedicated Worker (createSyncAccessHandle is not available in SW or main thread).
+ * Spawned by src/offscreen/main.ts (Offscreen Document).
+ */
+
+import { initSQLite, isOpfsSupported } from '@subframe7536/sqlite-wasm'
+import { useOpfsStorage } from '@subframe7536/sqlite-wasm/opfs'
+import type { DbRequest, DbResponse, DexieDump } from './protocol'
+import type { Monitor, Heartbeat, Maintenance } from '@/shared/types'
+
+const DB_PATH = 'usm.sqlite'
+const RETENTION_DAYS = 90
+const MAX_PER_MONITOR = 100_000
+
+type SQLiteDB = Awaited<ReturnType<typeof initSQLite>>
+type Row = Record<string, unknown>
+
+let _db: SQLiteDB | null = null
+
+async function getDb(): Promise<SQLiteDB> {
+  if (_db) return _db
+
+  if (!(await isOpfsSupported())) {
+    throw new Error('OPFS is not supported in this environment')
+  }
+
+  _db = await initSQLite(useOpfsStorage(DB_PATH))
+
+  await _db.run(`
+    CREATE TABLE IF NOT EXISTS monitors (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      name        TEXT    NOT NULL,
+      type        TEXT    NOT NULL,
+      url         TEXT    NOT NULL,
+      hash_mode   TEXT    NOT NULL DEFAULT 'path',
+      interval_sec INTEGER NOT NULL DEFAULT 60,
+      active      INTEGER NOT NULL DEFAULT 1,
+      max_response_ms INTEGER,
+      keyword     TEXT,
+      keyword_absent INTEGER,
+      json_path   TEXT,
+      expected_value TEXT,
+      tags        TEXT,
+      push_token  TEXT
+    )
+  `)
+  await _db.run(`
+    CREATE TABLE IF NOT EXISTS heartbeats (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      monitor_id  INTEGER NOT NULL,
+      status      INTEGER NOT NULL,
+      ping_ms     INTEGER NOT NULL,
+      message     TEXT    NOT NULL,
+      time        INTEGER NOT NULL
+    )
+  `)
+  await _db.run(`CREATE INDEX IF NOT EXISTS idx_hb_monitor_time ON heartbeats (monitor_id, time)`)
+  await _db.run(`
+    CREATE TABLE IF NOT EXISTS maintenances (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      title       TEXT    NOT NULL,
+      monitor_ids TEXT    NOT NULL DEFAULT '[]',
+      type        TEXT    NOT NULL,
+      weekdays    TEXT,
+      start_time  TEXT,
+      duration_minutes INTEGER,
+      start_at    INTEGER,
+      end_at      INTEGER
+    )
+  `)
+
+  return _db
+}
+
+function monitorToValues(m: Monitor): (string | number | null)[] {
+  return [
+    m.name,
+    m.type,
+    m.url,
+    m.hash_mode,
+    m.interval_sec,
+    m.active ? 1 : 0,
+    m.max_response_ms ?? null,
+    m.keyword ?? null,
+    m.keyword_absent != null ? (m.keyword_absent ? 1 : 0) : null,
+    m.json_path ?? null,
+    m.expected_value ?? null,
+    m.tags != null ? JSON.stringify(m.tags) : null,
+    m.push_token ?? null,
+  ]
+}
+
+function rowToMonitor(row: Row): Monitor {
+  return {
+    id: row.id as number,
+    name: row.name as string,
+    type: row.type as Monitor['type'],
+    url: row.url as string,
+    hash_mode: (row.hash_mode as Monitor['hash_mode']) ?? 'path',
+    interval_sec: row.interval_sec as number,
+    active: Boolean(row.active),
+    max_response_ms: row.max_response_ms != null ? (row.max_response_ms as number) : undefined,
+    keyword: row.keyword as string | undefined,
+    keyword_absent: row.keyword_absent != null ? Boolean(row.keyword_absent) : undefined,
+    json_path: row.json_path as string | undefined,
+    expected_value: row.expected_value as string | undefined,
+    tags: row.tags != null ? JSON.parse(row.tags as string) : undefined,
+    push_token: row.push_token as string | undefined,
+  }
+}
+
+function rowToHeartbeat(row: Row): Heartbeat {
+  return {
+    id: row.id as number,
+    monitor_id: row.monitor_id as number,
+    status: (row.status as number) as 0 | 1,
+    ping_ms: row.ping_ms as number,
+    message: row.message as string,
+    time: row.time as number,
+  }
+}
+
+function rowToMaintenance(row: Row): Maintenance {
+  return {
+    id: row.id as number,
+    title: row.title as string,
+    monitor_ids: JSON.parse(row.monitor_ids as string) as number[],
+    type: row.type as Maintenance['type'],
+    weekdays: row.weekdays != null ? JSON.parse(row.weekdays as string) : undefined,
+    start_time: row.start_time as string | undefined,
+    duration_minutes: row.duration_minutes as number | undefined,
+    start_at: row.start_at as number | undefined,
+    end_at: row.end_at as number | undefined,
+  }
+}
+
+async function handle(req: DbRequest): Promise<DbResponse> {
+  const db = await getDb()
+
+  try {
+    switch (req.type) {
+      case 'db.ping':
+        return { ok: true, data: 'pong' }
+
+      case 'monitors.getAll': {
+        const rows = await db.run('SELECT * FROM monitors ORDER BY id ASC')
+        return { ok: true, data: (rows ?? []).map(rowToMonitor) }
+      }
+
+      case 'monitors.add': {
+        const m = req.payload
+        await db.run(
+          `INSERT INTO monitors
+            (name,type,url,hash_mode,interval_sec,active,max_response_ms,keyword,keyword_absent,json_path,expected_value,tags,push_token)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          monitorToValues(m as Monitor)
+        )
+        const rows = await db.run('SELECT last_insert_rowid() as id')
+        const id = (rows?.[0]?.id ?? 0) as number
+        return { ok: true, data: { ...m, id } }
+      }
+
+      case 'monitors.update': {
+        const { id, payload } = req
+        const entries = Object.entries(payload).filter(([k]) => k !== 'id')
+        const fields = entries.map(([k]) => `${k} = ?`).join(', ')
+        const values: (string | number | null)[] = entries.map(([k, v]) => {
+          if (k === 'active' || k === 'keyword_absent') return v ? 1 : 0
+          if (k === 'tags' || k === 'monitor_ids' || k === 'weekdays') return JSON.stringify(v)
+          return v as string | number | null
+        })
+        values.push(id)
+        await db.run(`UPDATE monitors SET ${fields} WHERE id = ?`, values)
+        return { ok: true, data: null }
+      }
+
+      case 'monitors.delete': {
+        await db.run('DELETE FROM monitors WHERE id = ?', [req.id])
+        await db.run('DELETE FROM heartbeats WHERE monitor_id = ?', [req.id])
+        return { ok: true, data: null }
+      }
+
+      case 'heartbeats.add': {
+        const h = req.payload
+        await db.run(
+          'INSERT INTO heartbeats (monitor_id,status,ping_ms,message,time) VALUES (?,?,?,?,?)',
+          [h.monitor_id, h.status, h.ping_ms, h.message, h.time]
+        )
+        const rows = await db.run('SELECT last_insert_rowid() as id')
+        const id = (rows?.[0]?.id ?? 0) as number
+        return { ok: true, data: { ...h, id } }
+      }
+
+      case 'heartbeats.query': {
+        const rows = await db.run(
+          'SELECT * FROM heartbeats WHERE monitor_id = ? AND time >= ? ORDER BY time ASC',
+          [req.monitor_id, req.since]
+        )
+        return { ok: true, data: (rows ?? []).map(rowToHeartbeat) }
+      }
+
+      case 'heartbeats.recent': {
+        const rows = await db.run(
+          'SELECT * FROM heartbeats WHERE monitor_id = ? ORDER BY time DESC LIMIT ?',
+          [req.monitor_id, req.limit]
+        )
+        return { ok: true, data: (rows ?? []).map(rowToHeartbeat) }
+      }
+
+      case 'heartbeats.prune': {
+        const cutoff = req.now - RETENTION_DAYS * 24 * 60 * 60 * 1000
+        await db.run('DELETE FROM heartbeats WHERE time < ?', [cutoff])
+
+        const monitorRows = await db.run('SELECT DISTINCT monitor_id FROM heartbeats')
+        for (const row of (monitorRows ?? [])) {
+          const mid = row.monitor_id as number
+          await db.run(
+            `DELETE FROM heartbeats WHERE id IN (
+               SELECT id FROM heartbeats WHERE monitor_id = ?
+               ORDER BY time ASC
+               LIMIT MAX(0, (SELECT COUNT(*) FROM heartbeats WHERE monitor_id = ?) - ?)
+             )`,
+            [mid, mid, MAX_PER_MONITOR]
+          )
+        }
+        return { ok: true, data: null }
+      }
+
+      case 'maintenances.getAll': {
+        const rows = await db.run('SELECT * FROM maintenances ORDER BY id ASC')
+        return { ok: true, data: (rows ?? []).map(rowToMaintenance) }
+      }
+
+      case 'maintenances.add': {
+        const mn = req.payload as Maintenance
+        await db.run(
+          `INSERT INTO maintenances
+            (title,monitor_ids,type,weekdays,start_time,duration_minutes,start_at,end_at)
+           VALUES (?,?,?,?,?,?,?,?)`,
+          [
+            mn.title,
+            JSON.stringify(mn.monitor_ids),
+            mn.type,
+            mn.weekdays != null ? JSON.stringify(mn.weekdays) : null,
+            mn.start_time ?? null,
+            mn.duration_minutes ?? null,
+            mn.start_at ?? null,
+            mn.end_at ?? null,
+          ]
+        )
+        const rows = await db.run('SELECT last_insert_rowid() as id')
+        const id = (rows?.[0]?.id ?? 0) as number
+        return { ok: true, data: { ...mn, id } }
+      }
+
+      case 'maintenances.update': {
+        const { id, payload } = req
+        const mn = payload as Partial<Maintenance>
+        const setters: string[] = []
+        const vals: (string | number | null)[] = []
+        if (mn.title != null) { setters.push('title = ?'); vals.push(mn.title) }
+        if (mn.monitor_ids != null) { setters.push('monitor_ids = ?'); vals.push(JSON.stringify(mn.monitor_ids)) }
+        if (mn.type != null) { setters.push('type = ?'); vals.push(mn.type) }
+        if (mn.weekdays != null) { setters.push('weekdays = ?'); vals.push(JSON.stringify(mn.weekdays)) }
+        if (mn.start_time != null) { setters.push('start_time = ?'); vals.push(mn.start_time) }
+        if (mn.duration_minutes != null) { setters.push('duration_minutes = ?'); vals.push(mn.duration_minutes) }
+        if (mn.start_at != null) { setters.push('start_at = ?'); vals.push(mn.start_at) }
+        if (mn.end_at != null) { setters.push('end_at = ?'); vals.push(mn.end_at) }
+        vals.push(id)
+        await db.run(`UPDATE maintenances SET ${setters.join(', ')} WHERE id = ?`, vals)
+        return { ok: true, data: null }
+      }
+
+      case 'maintenances.delete': {
+        await db.run('DELETE FROM maintenances WHERE id = ?', [req.id])
+        return { ok: true, data: null }
+      }
+
+      case 'db.migrate': {
+        const dump = req.dexieData as DexieDump
+        await db.run('BEGIN')
+        try {
+          await db.run('DELETE FROM heartbeats')
+          await db.run('DELETE FROM maintenances')
+          await db.run('DELETE FROM monitors')
+          try {
+            await db.run('DELETE FROM sqlite_sequence WHERE name IN ("monitors","heartbeats","maintenances")')
+          } catch { /* sqlite_sequence may not exist yet */ }
+
+          for (const m of dump.monitors) {
+            await db.run(
+              `INSERT INTO monitors
+                (id,name,type,url,hash_mode,interval_sec,active,max_response_ms,keyword,keyword_absent,json_path,expected_value,tags,push_token)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+              [m.id ?? null, ...monitorToValues(m)]
+            )
+          }
+          for (const h of dump.heartbeats) {
+            await db.run(
+              'INSERT INTO heartbeats (id,monitor_id,status,ping_ms,message,time) VALUES (?,?,?,?,?,?)',
+              [h.id ?? null, h.monitor_id, h.status, h.ping_ms, h.message, h.time]
+            )
+          }
+          for (const mn of dump.maintenances) {
+            await db.run(
+              `INSERT INTO maintenances
+                (id,title,monitor_ids,type,weekdays,start_time,duration_minutes,start_at,end_at)
+               VALUES (?,?,?,?,?,?,?,?,?)`,
+              [
+                mn.id ?? null,
+                mn.title,
+                JSON.stringify(mn.monitor_ids),
+                mn.type,
+                mn.weekdays != null ? JSON.stringify(mn.weekdays) : null,
+                mn.start_time ?? null,
+                mn.duration_minutes ?? null,
+                mn.start_at ?? null,
+                mn.end_at ?? null,
+              ]
+            )
+          }
+          await db.run('COMMIT')
+          return { ok: true, data: { monitors: dump.monitors.length, heartbeats: dump.heartbeats.length, maintenances: dump.maintenances.length } }
+        } catch (err) {
+          await db.run('ROLLBACK')
+          throw err
+        }
+      }
+
+      default:
+        return { ok: false, error: `Unknown request type: ${(req as DbRequest).type}` }
+    }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+self.onmessage = async (event: MessageEvent<{ requestId: string; request: DbRequest }>) => {
+  const { requestId, request } = event.data
+  const response = await handle(request)
+  self.postMessage({ requestId, response })
+}

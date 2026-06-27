@@ -22,7 +22,7 @@
     "vitest": "^3.2.4"
   },
   "dependencies": {
-    "@sqlite.org/sqlite-wasm": "^3.53.0-build1",
+    "@subframe7536/sqlite-wasm": "^1.2.0",
     "chart.js": "^4.4.9",
     "chartjs-adapter-date-fns": "^3.0.0",
     "date-fns": "^4.1.0",

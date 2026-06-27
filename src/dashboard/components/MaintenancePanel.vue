@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { db } from '@/db'
+import { sqliteClient as db } from '@/db/sqlite-client'
 import type { Maintenance, Monitor } from '@/shared/types'
 
 const WEEKDAYS = [
@@ -29,8 +29,8 @@ const targetAll = ref(true)
 const error = ref('')
 
 async function load() {
-  maintenances.value = await db.maintenances.orderBy('id').toArray()
-  monitors.value = await db.monitors.toArray()
+  maintenances.value = await db.maintenancesGetAll()
+  monitors.value = await db.monitorsGetAll()
   loading.value = false
 }
 
@@ -126,14 +126,14 @@ async function addMaintenance() {
     }
   }
 
-  await db.maintenances.add(data)
+  await db.maintenancesAdd(data)
   await load()
   emitMaintenancesChanged()
   resetForm()
 }
 
 async function removeMaintenance(id: number) {
-  await db.maintenances.delete(id)
+  await db.maintenancesDelete(id)
   await load()
   emitMaintenancesChanged()
 }

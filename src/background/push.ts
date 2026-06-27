@@ -1,14 +1,13 @@
-import { db } from '@/db'
+import { sqliteClient as db } from '@/db/sqlite-client'
 import { updateBadge } from './badge'
 import type { Monitor, AppSettings } from '@/shared/types'
 
 export async function handlePushHeartbeat(token: string): Promise<void> {
-  const monitor = await db.monitors
-    .filter(m => m.type === 'push' && m.push_token === token && m.active === true)
-    .first()
-  if (!monitor) return // 不正トークン → 無視
+  const monitors = await db.monitorsGetAll()
+  const monitor = monitors.find(m => m.type === 'push' && m.push_token === token && m.active)
+  if (!monitor) return
 
-  await db.heartbeats.add({
+  await db.heartbeatsAdd({
     monitor_id: monitor.id!,
     status: 1,
     ping_ms: 0,
@@ -24,17 +23,12 @@ export async function checkPushTimeout(
   now: number,
   notify: (monitor: Monitor, newStatus: 0 | 1, settings: AppSettings) => Promise<void>
 ): Promise<void> {
-  const latest = await db.heartbeats
-    .where('monitor_id')
-    .equals(monitor.id!)
-    .reverse()
-    .limit(1)
-    .first()
+  const [latest] = await db.heartbeatsRecent(monitor.id!, 1)
 
-  const timeoutMs = monitor.interval_sec * 1000 * 2 // 2倍の猶予
+  const timeoutMs = monitor.interval_sec * 1000 * 2
 
-  if (latest && now - latest.time < timeoutMs) return // まだタイムアウトしていない
-  if (latest?.status === 0) return // すでにDOWN記録済みで変化なし
+  if (latest && now - latest.time < timeoutMs) return
+  if (latest?.status === 0) return
 
   const heartbeat = {
     monitor_id: monitor.id!,
@@ -43,6 +37,6 @@ export async function checkPushTimeout(
     message: `push timeout: no heartbeat for ${Math.round((now - (latest?.time ?? now)) / 1000)}s`,
     time: now,
   }
-  await db.heartbeats.add(heartbeat)
+  await db.heartbeatsAdd(heartbeat)
   await notify(monitor, 0, settings)
 }

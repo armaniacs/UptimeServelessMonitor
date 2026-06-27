@@ -1,31 +1,32 @@
-import { ref, onMounted } from 'vue'
-import { db } from '@/db'
+import { ref, onMounted, onUnmounted } from 'vue'
+import { sqliteClient as db } from '@/db/sqlite-client'
 import type { Monitor } from '@/shared/types'
+
+const POLL_INTERVAL_MS = 5_000
 
 export function useMonitors() {
   const monitors = ref<Monitor[]>([])
   const loading = ref(true)
+  let timer: ReturnType<typeof setInterval> | null = null
 
   async function load() {
-    monitors.value = await db.monitors.orderBy('id').toArray()
+    monitors.value = await db.monitorsGetAll()
     loading.value = false
   }
 
   async function addMonitor(monitor: Omit<Monitor, 'id'>) {
-    await db.monitors.add(monitor)
+    await db.monitorsAdd(monitor)
     await load()
-    // 追加直後に即時チェックをリクエスト
     chrome.runtime.sendMessage({ type: 'run-now' }).catch(() => {})
   }
 
   async function updateMonitor(id: number, changes: Partial<Monitor>) {
-    await db.monitors.update(id, changes)
+    await db.monitorsUpdate(id, changes)
     await load()
   }
 
   async function deleteMonitor(id: number) {
-    await db.monitors.delete(id)
-    await db.heartbeats.where('monitor_id').equals(id).delete()
+    await db.monitorsDelete(id)
     await load()
   }
 
@@ -33,12 +34,14 @@ export function useMonitors() {
     await updateMonitor(id, { active })
   }
 
-  // popup ライフサイクルはアプリと同一のため cleanup 不要
-  db.monitors.hook('creating', () => void load())
-  db.monitors.hook('updating', () => void load())
-  db.monitors.hook('deleting', () => void load())
+  onMounted(() => {
+    void load()
+    timer = setInterval(() => void load(), POLL_INTERVAL_MS)
+  })
 
-  onMounted(load)
+  onUnmounted(() => {
+    if (timer != null) clearInterval(timer)
+  })
 
   return { monitors, loading, addMonitor, updateMonitor, deleteMonitor, toggleActive }
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import type { Monitor, Maintenance } from '@/shared/types'
-import { db } from '@/db'
+import { sqliteClient as db } from '@/db/sqlite-client'
 import { useMonitors } from '../composables/useMonitors'
 import { useHeartbeats } from '../composables/useHeartbeats'
 import { filterByTag, collectAllTags } from '@/shared/tag-filter'
@@ -16,14 +16,19 @@ const editingMonitor = ref<Monitor | null>(null)
 const selectedId = ref<number | null>(null)
 const activeTag = ref<string | null>(null)
 const maintenances = ref<Maintenance[]>([])
+let maintenanceTimer: ReturnType<typeof setInterval> | null = null
 
 async function loadMaintenances() {
-  maintenances.value = await db.maintenances.toArray()
+  maintenances.value = await db.maintenancesGetAll()
 }
 
 onMounted(() => {
-  loadMaintenances()
-  window.addEventListener('usm-maintenances-changed', loadMaintenances)
+  void loadMaintenances()
+  maintenanceTimer = setInterval(() => void loadMaintenances(), 10_000)
+})
+
+onUnmounted(() => {
+  if (maintenanceTimer != null) clearInterval(maintenanceTimer)
 })
 
 const now = ref(Date.now())

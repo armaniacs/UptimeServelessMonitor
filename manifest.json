@@ -32,6 +32,10 @@
     {
       "resources": ["src/status/index.html"],
       "matches": ["<all_urls>"]
+    },
+    {
+      "resources": ["src/offscreen/index.html"],
+      "matches": ["<all_urls>"]
     }
   ],
   "icons": {

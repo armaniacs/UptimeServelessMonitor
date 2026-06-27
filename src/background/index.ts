@@ -1,5 +1,5 @@
-import { db } from '@/db'
-import { pruneHeartbeats } from '@/db/cleanup'
+import { sqliteClient as db, resetOffscreenReady } from '@/db/sqlite-client'
+import { runMigrationIfNeeded } from '@/db/migration'
 import { checkHttp, checkDns, checkTcp, checkKeyword, checkJsonQuery, checkWebSocket } from './monitor'
 import { checkWithRetry } from './retry'
 import { sendReport } from './reporter'
@@ -7,7 +7,6 @@ import { updateBadge } from './badge'
 import { isRecovery, shouldNotify } from './notification'
 import { isInMaintenance } from './maintenance'
 import { handlePushHeartbeat, checkPushTimeout } from './push'
-import { runSpike } from '@/spike/sqlite-poc'
 import type { Monitor, AppSettings } from '@/shared/types'
 import { DEFAULT_SETTINGS } from '@/shared/types'
 
@@ -26,7 +25,9 @@ chrome.alarms.get(ALARM_NAME, alarm => {
     chrome.alarms.create(ALARM_NAME, { periodInMinutes: 1 })
   }
 })
-runIfCooledDown()
+
+// Offscreen起動 + 移行（失敗しても SW は動作継続）
+initDb().then(() => runIfCooledDown())
 
 chrome.action.onClicked.addListener(() => {
   const url = chrome.runtime.getURL('src/dashboard/index.html')
@@ -45,22 +46,12 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   await runMonitoringCycle()
 })
 
-// ダッシュボードからの即時実行リクエスト（新規モニター登録時など）
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === 'run-now') {
     void runMonitoringCycle()
   }
   if (msg?.type === 'push' && typeof msg.token === 'string') {
     void handlePushHeartbeat(msg.token)
-  }
-  // PBI-23 スパイク: DevTools から実行するベンチマーク（拡張自身からのメッセージのみ許可）
-  // TODO: PBI-23 スパイク結果を踏まえて PBI-24 実装時に本確定、または削除する
-  if (msg?.type === 'spike-sqlite' && _sender.id === chrome.runtime.id) {
-    runSpike().then(result => {
-      console.log('[USM spike]', result)
-      sendResponse(result)
-    })
-    return true // 非同期 sendResponse
   }
 })
 
@@ -70,9 +61,21 @@ chrome.runtime.onMessageExternal.addListener((msg, _sender, sendResponse) => {
     void handlePushHeartbeat(msg.token).then(() => {
       sendResponse({ ok: true })
     })
-    return true // 非同期 sendResponse を有効にする
+    return true
   }
 })
+
+async function initDb(): Promise<void> {
+  try {
+    // Offscreen が既にある場合は再生成しない（resetOffscreenReady で次回再チェック）
+    const result = await runMigrationIfNeeded()
+    console.log('[USM] migration:', result)
+  } catch (err) {
+    console.warn('[USM] migration failed, continuing', err)
+    // SW アンロード時に Offscreen が残るケースに備えてフラグリセット
+    resetOffscreenReady()
+  }
+}
 
 async function runIfCooledDown(): Promise<void> {
   const { lastRunAt } = await chrome.storage.session.get('lastRunAt') as { lastRunAt?: number }
@@ -82,17 +85,17 @@ async function runIfCooledDown(): Promise<void> {
 
 async function runMonitoringCycle(): Promise<void> {
   await chrome.storage.session.set({ lastRunAt: Date.now() })
-  const monitors = await db.monitors.filter(m => m.active === true).toArray()
+  const monitors = await db.monitorsGetAll()
+  const activeMonitors = monitors.filter(m => m.active)
   const settings = await getSettings()
-  await Promise.allSettled(monitors.map(m => runMonitor(m, settings)))
-  await pruneHeartbeats(db)
+  await Promise.allSettled(activeMonitors.map(m => runMonitor(m, settings)))
+  await db.heartbeatsPrune()
   await updateBadge()
 }
 
 async function runMonitor(monitor: Monitor, settings: AppSettings): Promise<void> {
   const now = Date.now()
 
-  // push 型はfetchしない — タイムアウト超過チェックのみ
   if (monitor.type === 'push') {
     await checkPushTimeout(monitor, settings, now, notifyIfChanged)
     return
@@ -101,7 +104,7 @@ async function runMonitor(monitor: Monitor, settings: AppSettings): Promise<void
   let checker: () => ReturnType<typeof checkHttp>
   if (monitor.type === 'dns') {
     if (!settings.doh_enabled) {
-      await db.heartbeats.add({ monitor_id: monitor.id!, status: 0, ping_ms: 0, message: 'DoH disabled', time: now })
+      await db.heartbeatsAdd({ monitor_id: monitor.id!, status: 0, ping_ms: 0, message: 'DoH disabled', time: now })
       return
     }
     checker = () => checkDns(monitor.url, settings.doh_provider, 5_000)
@@ -132,28 +135,22 @@ async function runMonitor(monitor: Monitor, settings: AppSettings): Promise<void
     message: result.message,
     time: now,
   }
-  await db.heartbeats.add(heartbeat)
+  await db.heartbeatsAdd(heartbeat)
 
   await notifyIfChanged(monitor, result.status, settings)
 
   if (settings.ush) {
-    await sendReport(settings.ush, monitor, heartbeat, 'usm')
+    await sendReport(settings.ush, monitor, { ...heartbeat, id: undefined }, 'usm')
   }
 }
 
 async function notifyIfChanged(monitor: Monitor, newStatus: 0 | 1, settings: AppSettings): Promise<void> {
-  // メンテナンス中は通知を抑制する（heartbeatは記録済み）
-  const maintenances = await db.maintenances.toArray()
+  const maintenances = await db.maintenancesGetAll()
   const now = Date.now()
   const inMaintenance = maintenances.some(m => isInMaintenance(m, monitor.id!, now))
   if (inMaintenance) return
 
-  const recent = await db.heartbeats
-    .where('monitor_id')
-    .equals(monitor.id!)
-    .reverse()
-    .limit(2)
-    .toArray()
+  const recent = await db.heartbeatsRecent(monitor.id!, 2)
 
   if (recent.length < 2) return
   const prevStatus = recent[1].status

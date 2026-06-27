@@ -1,0 +1,38 @@
+import type { Monitor, Heartbeat, Maintenance } from '@/shared/types'
+
+export type DbRequest =
+  | { type: 'monitors.getAll' }
+  | { type: 'monitors.add'; payload: Omit<Monitor, 'id'> }
+  | { type: 'monitors.update'; id: number; payload: Partial<Monitor> }
+  | { type: 'monitors.delete'; id: number }
+  | { type: 'heartbeats.add'; payload: Omit<Heartbeat, 'id'> }
+  | { type: 'heartbeats.query'; monitor_id: number; since: number }
+  | { type: 'heartbeats.recent'; monitor_id: number; limit: number }
+  | { type: 'heartbeats.prune'; now: number }
+  | { type: 'maintenances.getAll' }
+  | { type: 'maintenances.add'; payload: Omit<Maintenance, 'id'> }
+  | { type: 'maintenances.update'; id: number; payload: Partial<Maintenance> }
+  | { type: 'maintenances.delete'; id: number }
+  | { type: 'db.migrate'; dexieData: DexieDump }
+  | { type: 'db.ping' }
+
+export type DbResponse<T = unknown> =
+  | { ok: true; data: T }
+  | { ok: false; error: string }
+
+export interface DexieDump {
+  monitors: Monitor[]
+  heartbeats: Heartbeat[]
+  maintenances: Maintenance[]
+}
+
+export interface OffscreenMessage {
+  target: 'offscreen'
+  requestId: string
+  request: DbRequest
+}
+
+export interface OffscreenResponse {
+  requestId: string
+  response: DbResponse
+}
