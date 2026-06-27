@@ -9,6 +9,13 @@
 
 import init, { type SAHPoolUtil, type Database } from '@sqlite.org/sqlite-wasm'
 
+// SW には window が存在しない。sqlite-wasm 内部の `window.prompt()` 呼び出しを回避するため
+// window.prompt のみをスタブする（globalThis.window 全体の上書きは他ライブラリの誤検知を招くため避ける）
+if (typeof globalThis.window === 'undefined') {
+  // @ts-expect-error SW workaround: stub only window.prompt used by sqlite-wasm
+  globalThis.window = { prompt: () => '' }
+}
+
 let _sahPool: SAHPoolUtil | null = null
 let _db: Database | null = null
 

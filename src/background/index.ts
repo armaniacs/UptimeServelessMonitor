@@ -7,6 +7,7 @@ import { updateBadge } from './badge'
 import { isRecovery, shouldNotify } from './notification'
 import { isInMaintenance } from './maintenance'
 import { handlePushHeartbeat, checkPushTimeout } from './push'
+import { runSpike } from '@/spike/sqlite-poc'
 import type { Monitor, AppSettings } from '@/shared/types'
 import { DEFAULT_SETTINGS } from '@/shared/types'
 
@@ -52,9 +53,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === 'push' && typeof msg.token === 'string') {
     void handlePushHeartbeat(msg.token)
   }
-  // PBI-23 スパイク: DevTools から実行するベンチマーク
-  if (msg?.type === 'spike-sqlite') {
-    import('@/spike/sqlite-poc').then(({ runSpike }) => runSpike()).then(result => {
+  // PBI-23 スパイク: DevTools から実行するベンチマーク（拡張自身からのメッセージのみ許可）
+  // TODO: PBI-23 スパイク結果を踏まえて PBI-24 実装時に本確定、または削除する
+  if (msg?.type === 'spike-sqlite' && _sender.id === chrome.runtime.id) {
+    runSpike().then(result => {
       console.log('[USM spike]', result)
       sendResponse(result)
     })

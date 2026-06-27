@@ -1,6 +1,6 @@
-# PBI-24: SQLite Wasm への DB 移行（Dexie + IndexedDB 置き換え）
+# PBI-24: SQLite Wasm への DB 移行（Offscreen Document + Worker + OPFS）
 
-> **前提**: PBI-23（スパイク）で「進める」判断が下された場合に着手する。
+> **前提**: PBI-23（スパイク）完了済み。実機検証で SW での OPFS は不可と判明。Offscreen Document + Worker + `@subframe7536/sqlite-wasm` 方式で実装する。
 
 ## ユーザーストーリー
 
@@ -14,13 +14,33 @@ USM ユーザーとして、数万件規模のハートビートログでも統�
 
 ---
 
+## アーキテクチャ（PBI-23 実機検証結果に基づく）
+
+```
+Service Worker
+    ↓ chrome.runtime.sendMessage / postMessage
+Offscreen Document（chrome.offscreen API, Chrome 109+）
+    ↓ new Worker()
+    Worker（Dedicated Worker: createSyncAccessHandle が使える）
+        @subframe7536/sqlite-wasm + OPFSCoopSyncVFS（useOpfsStorage）
+        ↓
+        OPFS（永続 SQLite DB: usm.sqlite）
+```
+
+**ダッシュボード / ステータスページのデータ取得**: SW 経由（chrome.runtime.sendMessage）で Offscreen に委譲。Dexie への直接アクセスは廃止。
+
+**制約**: Chrome 109+（Offscreen Document API）必須。Firefox / Safari 非対応。
+
+---
+
 ## BDD 受け入れシナリオ
 
 ```gherkin
-Scenario: 初回起動時に SQLite DB が自動作成される
-  Given SQLite DB ファイルが OPFS に存在しない
-  When  Chrome 拡張が起動する
-  Then  OPFS に UptimeServerlessMonitor.sqlite が作成される
+Scenario: Offscreen Document 内で SQLite DB が自動作成される
+  Given Offscreen Document が起動していない
+  When  Chrome 拡張が起動する（または SW が最初の監視サイクルを開始する）
+  Then  chrome.offscreen.createDocument() が呼ばれ Offscreen が生成される
+  And   OPFS 上に usm.sqlite が作成される
   And   monitors / heartbeats / maintenances テーブルが存在する
 
 Scenario: 既存 IndexedDB データが SQLite へ移行される
@@ -28,14 +48,21 @@ Scenario: 既存 IndexedDB データが SQLite へ移行される
   When  拡張が初めて SQLite 対応版に更新されて起動する
   Then  SQLite の monitors に同じ 5件が存在する
   And   SQLite の heartbeats に同じ 10,000 件が存在する
-  And   移行後に Dexie のデータは削除される
+  And   全テーブルの移行が1トランザクション内で完了する（原子性保証）
+  And   移行完了フラグが chrome.storage.local に保存される
 
 Scenario: 移行失敗時にロールバックされ Dexie で動作し続ける
   Given 移行中に OPFS への書き込みエラーが発生する
   When  拡張が起動して移行を試みる
-  Then  Dexie のデータは保持されたまま
-  And   エラーがコンソールに記録される
+  Then  SQLite トランザクションがロールバックされる
+  And   Dexie のデータは保持されたまま
   And   拡張は Dexie モードで引き続き動作する
+
+Scenario: SW からのデータ取得が Offscreen 経由で動作する
+  Given SQLite 移行完了済みで Offscreen が起動している
+  When  SW が heartbeats 一覧を取得しようとする
+  Then  SW → Offscreen → Worker → SQLite の経路でデータが返却される
+  And   Dexie への直接アクセスは発生しない
 
 Scenario: heartbeats 10万件での統計集計が高速に動作する
   Given heartbeats テーブルに 100,000 件のデータがある
@@ -47,109 +74,148 @@ Scenario: heartbeats 10万件での統計集計が高速に動作する
 
 ## 受け入れ基準
 
-- [ ] Service Worker で SQLite Wasm（OPFS バックエンド）が初期化できる
-- [ ] `src/db/` の公開インターフェース（`db.monitors`, `db.heartbeats`, `db.maintenances`）が維持され、呼び出し元のコード変更が最小限になる
-- [ ] Dexie → SQLite へのワンタイムマイグレーションが自動実行される
+- [ ] Offscreen Document（Chrome 109+）内で `@subframe7536/sqlite-wasm` + `useOpfsStorage` が初期化できる
+- [ ] SW → Offscreen → Worker → SQLite の経路でデータ CRUD が動作する
+- [ ] Dexie → SQLite へのワンタイムマイグレーションが全テーブル原子的に完了する
 - [ ] 移行失敗時は Dexie にフォールバックし、データを失わない
-- [ ] heartbeats 10万件での統計集計が 100ms 以内（PBI-23 ベンチマーク結果を基準とする）
-- [ ] 既存の全テストがグリーンを維持する（インターフェース互換）
-- [ ] `pruneHeartbeats` 相当の保持ポリシーが SQLite でも動作する
+- [ ] heartbeats 10万件での統計集計が 100ms 以内
+- [ ] 90日保持・100k件上限の pruneHeartbeats 相当ロジックが SQL で動作する
+- [ ] 既存の全テスト（128件）がグリーンを維持する
+- [ ] `manifest.json` に `"minimum_chrome_version": "109"` と `"offscreen"` パーミッションが追加されている
 
 ---
 
 ## テスト戦略（t_wada スタイル）
 
 ### E2E テスト
-- Chrome 拡張を実際にロードし、monitor 追加 → heartbeat 記録 → 統計表示の一連フローが動作することを確認（手動 or Playwright）
+- Chrome 拡張実機で monitor 追加 → heartbeat 記録 → 統計表示の一連フローが動作（手動 / Playwright）
+- SW 再起動後も OPFS データが保持されることを確認
 
 ### 統合テスト
-- `tests/integration/sqlite-db.test.ts` — fake OPFS（または jsdom の OPFS ポリフィル）での CRUD 操作
-- `tests/integration/migration.test.ts` — fake-indexeddb から fake OPFS への移行フロー
+- `tests/integration/offscreen-bridge.test.ts` — SW↔Offscreen のメッセージパッシング
+- `tests/integration/migration.test.ts` — fake-indexeddb から fake OPFS への移行フロー（原子性・ロールバック）
 
 ### 単体テスト
 - `tests/unit/sqlite-schema.test.ts` — テーブル作成・インデックス確認
-- `tests/unit/sqlite-cleanup.test.ts` — pruneHeartbeats 相当の SQL DELETE ロジック
+- `tests/unit/sqlite-cleanup.test.ts` — pruneHeartbeats の SQL 実装（90日 DELETE + 100k件超過 DELETE）
 - `tests/unit/migration-logic.test.ts` — 移行ロジック（エラー時ロールバック含む）
+- `tests/unit/offscreen-message-protocol.test.ts` — メッセージスキーマの型安全性
 
 ---
 
-## 実装アプローチ（Outside-In）
+## 実装設計
 
-1. **Red**: `tests/integration/sqlite-db.test.ts` を書き、失敗を確認
-2. **Green**: `src/db/sqlite.ts`（SQLite 実装）を書いてテストを通す
-3. **Refactor**: `src/db/index.ts` のインターフェースを維持しつつ実装を差し替え
-4. 移行ロジック（`src/db/migration.ts`）を同様に TDD で実装
-5. 全既存テストがグリーンであることを確認
-
----
-
-## 実装設計（方針）
-
-### DB レイヤー構成
+### ディレクトリ構成（新規追加）
 
 ```
-src/db/
-├── index.ts          # 公開インターフェース（呼び出し元は変更不要）
-├── schema.ts         # 既存 Dexie スキーマ（移行後は削除またはレガシー用に保持）
-├── sqlite.ts         # SQLite Wasm 実装（NEW）
-├── migration.ts      # Dexie → SQLite ワンタイム移行（NEW）
-└── cleanup.ts        # pruneHeartbeats（SQL 版に書き換え）
+src/
+├── offscreen/
+│   ├── index.html          # Offscreen Document HTML
+│   ├── main.ts             # Offscreen エントリポイント
+│   ├── worker.ts           # Dedicated Worker（SQLite + OPFS 操作）
+│   └── protocol.ts         # SW↔Offscreen メッセージスキーマ（TypeScript型定義）
+├── db/
+│   ├── index.ts            # DbInterface を export（Dexie / SQLite 切り替え可能）
+│   ├── interface.ts        # DbInterface 型定義（NEW: 先制定義）
+│   ├── dexie.ts            # 既存 Dexie 実装（改名）
+│   ├── sqlite-client.ts    # SQLite 実装（Offscreen へ委譲）
+│   ├── migration.ts        # Dexie → SQLite ワンタイム移行
+│   └── cleanup.ts          # pruneHeartbeats（SQL 版）
 ```
 
-### インターフェース維持戦略
+### メッセージプロトコル（src/offscreen/protocol.ts）
 
-`src/db/index.ts` は現在 `UsmDatabase` インスタンスをエクスポートしている。
-SQLite 移行後も `db.monitors.filter(...)`, `db.heartbeats.where(...)` 相当の API を提供するラッパーを実装するか、呼び出し元を `db.getMonitors()` / `db.addHeartbeat()` 形式に変更するかを PBI-23 の調査結果を踏まえて決定する。
+```ts
+type DbRequest =
+  | { type: 'monitors.getAll' }
+  | { type: 'heartbeats.add'; payload: Heartbeat }
+  | { type: 'heartbeats.query'; monitor_id: number; since: number }
+  | { type: 'maintenances.getAll' }
+
+type DbResponse<T> = { ok: true; data: T } | { ok: false; error: string }
+```
 
 ### マイグレーションフロー
 
 ```
 SW 起動
-  └─ OPFS に SQLite DB が存在するか？
-      ├─ Yes → SQLite モードで起動
+  └─ chrome.storage.local に migration_v1_done フラグがあるか？
+      ├─ Yes → SQLite モードで起動（Offscreen 経由）
       └─ No  → Dexie にデータが存在するか？
-                  ├─ Yes → 移行実行 → 成功したら SQLite モードへ
-                  │                  → 失敗したら Dexie モードで継続
-                  └─ No  → 新規 SQLite DB を作成
+                  ├─ Yes → 移行実行（全テーブルを1トランザクションで）
+                  │        → 成功: フラグ保存、SQLite モード
+                  │        → 失敗: Dexie モードで継続（フラグ保存しない）
+                  └─ No  → 新規 SQLite DB 作成
+
+```
+
+### pruneHeartbeats の SQL 実装
+
+```sql
+-- 90日保持
+DELETE FROM heartbeats WHERE time < ?;  -- cutoff = now - 90days
+
+-- 100k件上限（monitor_idごと）
+DELETE FROM heartbeats
+  WHERE id IN (
+    SELECT id FROM heartbeats
+    WHERE monitor_id = ?
+    ORDER BY time ASC
+    LIMIT MAX(0, (SELECT COUNT(*) FROM heartbeats WHERE monitor_id = ?) - 100000)
+  );
 ```
 
 ---
 
 ## 見積もり
 
-13〜21pt（スパイク結果次第で変動。大きい場合は分割を検討）
+21pt（Offscreen + Worker + マイグレーション + 全テスト）
 
 ## 技術的考慮事項
 
-- **依存**: PBI-23 の完了・判断が前提
-- **Wasm バンドルサイズ**: `vite.config.ts` と `manifest.json` の `web_accessible_resources` 更新が必要
-- **OPFS の同時アクセス**: ダッシュボードページと SW が同時に SQLite を読み書きする場合のロック戦略
-- **テスト環境**: `fake-indexeddb` の代わりに OPFS のモックが必要（`vitest` の jsdom は OPFS 非対応のため、`memfs` や `@sqlite.org/sqlite-wasm` の in-memory モードで代替）
+- **依存**: PBI-23 完了済み
+- **新パッケージ**: `@subframe7536/sqlite-wasm`（`@sqlite.org/sqlite-wasm` は削除）
+- **Chrome 制約**: Offscreen Document は Chrome 109+。`manifest.json` に `"minimum_chrome_version": "109"` 必須
+- **OPFS 競合**: Offscreen + Worker が唯一の書き込み者。ダッシュボードは直接アクセス不可
+- **テスト環境**: Worker / OPFS は jsdom 非対応。統合テストは `fake-indexeddb` + in-memory SQLite で代替
 
 ## 実装者向け注記
 
 ### 現状コードの確認
 
 ```bash
-# Dexie 依存箇所を全列挙（これを SQLite ラッパーに置き換える）
+# Dexie 依存箇所（これを DbInterface に置き換える）
 grep -rn "from '@/db'" src/
 grep -rn "from 'dexie'" src/
+
+# spike コードの残存確認（PBI-24 完了時に削除）
+grep -rn "spike" src/
 ```
+
+### 参考実装
+
+yasumaroリポジトリの以下を参照:
+- `src/offscreen/sqliteEngine.ts` — `@subframe7536/sqlite-wasm` ラッパー
+- `src/offscreen/opfsWorker.ts` — Dedicated Worker 実装パターン
+- `entrypoints/offscreen.html` — Offscreen Document HTML
 
 ### 落とし穴
 
-- `@sqlite.org/sqlite-wasm` の `PromiserAPI` は非同期だが、呼び出し方が Dexie と大きく異なる。インターフェースラッパーでギャップを吸収すること
-- OPFS は Extension の origin に紐づく。拡張のアップデート時に origin が変わらないことを確認
-- SW がアンロードされても OPFS ファイルは保持されるが、DB 接続オブジェクトは破棄される。再接続コストを SW 起動時に計測すること
+- `@subframe7536/sqlite-wasm` の `useOpfsStorage` は Worker 内で呼ぶこと（Offscreen のメインスレッドでは不可）
+- Offscreen Document は `chrome.offscreen` パーミッションが必要（`manifest.json` に追加）
+- SW がアンロードされても Offscreen Document は存在し続ける可能性がある。再起動時に既存 Offscreen の有無を確認してから `createDocument` を呼ぶ
+- マイグレーション中に新しい heartbeat が記録される場合: マイグレーション開始前に一時的に監視サイクルを停止するか、移行後の重複を `INSERT OR IGNORE` で排除する
 
 ---
 
 ## Definition of Done
 
 - [ ] 全 BDD シナリオが自動テストとして実装されパスする
-- [ ] 既存テスト（PBI-01〜22 相当）が全てグリーン
+- [ ] 既存テスト 128 件が全てグリーン
 - [ ] heartbeats 10万件でのベンチマーク結果が受け入れ基準を満たす
-- [ ] Dexie → SQLite 移行がエラーなく完了する（手動確認）
+- [ ] Dexie → SQLite 移行が原子的に完了する（全テーブルまたはロールバック）
 - [ ] 移行失敗ケースのロールバックが動作する（テストで確認）
+- [ ] `@sqlite.org/sqlite-wasm` が `package.json` から削除されている
+- [ ] spike コード（`src/spike/`、`tests/spike/`、spike-sqlite ハンドラ）が削除されている
 - [ ] コードレビュー完了
-- [ ] `ref/data-model.md` が SQLite スキーマ情報で更新されている
+- [ ] `ref/architecture.md`・`ref/data-model.md`・`CLAUDE.md` が新アーキテクチャで更新されている
