@@ -89,7 +89,7 @@ async function runMonitoringCycle(): Promise<void> {
   const activeMonitors = monitors.filter(m => m.active)
   const settings = await getSettings()
   await Promise.allSettled(activeMonitors.map(m => runMonitor(m, settings)))
-  await db.heartbeatsPrune()
+  await db.heartbeatsRollup()
   await updateBadge()
 }
 

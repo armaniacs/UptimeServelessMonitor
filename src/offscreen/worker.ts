@@ -11,8 +11,10 @@ import type { DbRequest, DbResponse, DexieDump } from './protocol'
 import type { Monitor, Heartbeat, Maintenance } from '@/shared/types'
 
 const DB_PATH = 'usm.sqlite'
+const ROLLUP_DAYS = 7
 const RETENTION_DAYS = 90
-const MAX_PER_MONITOR = 100_000
+const HOUR = 60 * 60 * 1000
+const DAY = 24 * HOUR
 
 type SQLiteDB = Awaited<ReturnType<typeof initSQLite>>
 type Row = Record<string, unknown>
@@ -57,6 +59,18 @@ async function getDb(): Promise<SQLiteDB> {
     )
   `)
   await _db.run(`CREATE INDEX IF NOT EXISTS idx_hb_monitor_time ON heartbeats (monitor_id, time)`)
+  await _db.run(`
+    CREATE TABLE IF NOT EXISTS heartbeats_hourly (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      monitor_id  INTEGER NOT NULL,
+      hour        INTEGER NOT NULL,
+      avg_ping_ms REAL    NOT NULL,
+      up_count    INTEGER NOT NULL,
+      total_count INTEGER NOT NULL,
+      UNIQUE (monitor_id, hour)
+    )
+  `)
+  await _db.run(`CREATE INDEX IF NOT EXISTS idx_hh_monitor_hour ON heartbeats_hourly (monitor_id, hour)`)
   await _db.run(`
     CREATE TABLE IF NOT EXISTS maintenances (
       id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -196,11 +210,24 @@ async function handle(req: DbRequest): Promise<DbResponse> {
       }
 
       case 'heartbeats.query': {
-        const rows = await db.run(
-          'SELECT * FROM heartbeats WHERE monitor_id = ? AND time >= ? ORDER BY time ASC',
+        const raw = await db.run(
+          'SELECT id, monitor_id, status, ping_ms, message, time FROM heartbeats WHERE monitor_id = ? AND time >= ? ORDER BY time ASC',
           [req.monitor_id, req.since]
         )
-        return { ok: true, data: (rows ?? []).map(rowToHeartbeat) }
+        const hourly = await db.run(
+          `SELECT id, monitor_id,
+             CASE WHEN up_count = total_count THEN 1 ELSE 0 END AS status,
+             CAST(avg_ping_ms AS INTEGER) AS ping_ms,
+             'hourly' AS message,
+             hour AS time
+           FROM heartbeats_hourly
+           WHERE monitor_id = ? AND hour >= ?
+           ORDER BY hour ASC`,
+          [req.monitor_id, req.since]
+        )
+        const merged = [...(hourly ?? []), ...(raw ?? [])]
+          .sort((a, b) => (a.time as number) - (b.time as number))
+        return { ok: true, data: merged.map(rowToHeartbeat) }
       }
 
       case 'heartbeats.recent': {
@@ -211,22 +238,26 @@ async function handle(req: DbRequest): Promise<DbResponse> {
         return { ok: true, data: (rows ?? []).map(rowToHeartbeat) }
       }
 
-      case 'heartbeats.prune': {
-        const cutoff = req.now - RETENTION_DAYS * 24 * 60 * 60 * 1000
-        await db.run('DELETE FROM heartbeats WHERE time < ?', [cutoff])
+      case 'heartbeats.rollup': {
+        const cutoff7d = req.now - ROLLUP_DAYS * DAY
+        const cutoff90d = req.now - RETENTION_DAYS * DAY
 
-        const monitorRows = await db.run('SELECT DISTINCT monitor_id FROM heartbeats')
-        for (const row of (monitorRows ?? [])) {
-          const mid = row.monitor_id as number
-          await db.run(
-            `DELETE FROM heartbeats WHERE id IN (
-               SELECT id FROM heartbeats WHERE monitor_id = ?
-               ORDER BY time ASC
-               LIMIT MAX(0, (SELECT COUNT(*) FROM heartbeats WHERE monitor_id = ?) - ?)
-             )`,
-            [mid, mid, MAX_PER_MONITOR]
-          )
-        }
+        await db.run(`
+          INSERT OR IGNORE INTO heartbeats_hourly (monitor_id, hour, avg_ping_ms, up_count, total_count)
+          SELECT
+            monitor_id,
+            (time / ${HOUR}) * ${HOUR} AS hour,
+            AVG(ping_ms)               AS avg_ping_ms,
+            SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS up_count,
+            COUNT(*)                   AS total_count
+          FROM heartbeats
+          WHERE time < ?
+          GROUP BY monitor_id, hour
+        `, [cutoff7d])
+
+        await db.run('DELETE FROM heartbeats WHERE time < ?', [cutoff7d])
+        await db.run('DELETE FROM heartbeats_hourly WHERE hour < ?', [cutoff90d])
+
         return { ok: true, data: null }
       }
 

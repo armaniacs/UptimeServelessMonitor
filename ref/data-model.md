@@ -1,10 +1,10 @@
 # Data Model
 
-All data is stored in IndexedDB using Dexie (`src/db/schema.ts`, `src/db/index.ts`).
+Data is stored in SQLite (OPFS) via `@subframe7536/sqlite-wasm` in a Dedicated Worker inside an Offscreen Document. Dexie/IndexedDB is retained only as migration source.
 
-## Database Name
+## Database
 
-`UptimeServerlessMonitor` (current version: 3)
+`usm.sqlite` (OPFS, accessed via `src/offscreen/worker.ts`)
 
 ## Tables
 
@@ -45,6 +45,24 @@ interface Heartbeat {
   time: number        // Unix ms
 }
 ```
+
+### `heartbeats_hourly`
+
+Hourly aggregates for data older than 7 days. Indexed on `(monitor_id, hour)`.
+
+```sql
+CREATE TABLE heartbeats_hourly (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  monitor_id  INTEGER NOT NULL,
+  hour        INTEGER NOT NULL,   -- UTC hour start (Unix ms, % 3600000 = 0)
+  avg_ping_ms REAL    NOT NULL,
+  up_count    INTEGER NOT NULL,
+  total_count INTEGER NOT NULL,
+  UNIQUE (monitor_id, hour)
+)
+```
+
+`heartbeats.query` returns a merged view: raw rows (≤7d) + hourly rows (>7d), both normalized to `Heartbeat` shape (`status` derived from `up_count = total_count`).
 
 ### `maintenances`
 
@@ -88,8 +106,14 @@ interface AppSettings {
 | 2 | Non-indexed `tags` field added to monitors (no schema change needed) |
 | 3 | Added `maintenances` table |
 
-## Data Retention
+## Data Retention (PBI-25)
 
-`src/db/cleanup.ts` — `pruneHeartbeats()` runs after each monitoring cycle:
-- Deletes heartbeats older than **90 days**
-- Caps at **100,000 heartbeats per monitor**
+`db.heartbeatsRollup()` runs after each monitoring cycle via `src/background/index.ts`:
+
+| Period | Table | Granularity | Action |
+|--------|-------|-------------|--------|
+| ≤ 7 days | `heartbeats` | per-check (~1 min) | kept as raw |
+| 7–90 days | `heartbeats_hourly` | 1 hour | aggregated (avg/up/total) |
+| > 90 days | — | — | deleted |
+
+Rollup is **idempotent** via `INSERT OR IGNORE` + `UNIQUE(monitor_id, hour)`.

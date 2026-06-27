@@ -57,8 +57,8 @@ export const sqliteClient: DbInterface = {
   heartbeatsRecent: (monitor_id, limit) =>
     send<Heartbeat[]>({ type: 'heartbeats.recent', monitor_id, limit }),
 
-  heartbeatsPrune: (now = Date.now()) =>
-    send<void>({ type: 'heartbeats.prune', now }),
+  heartbeatsRollup: (now = Date.now()) =>
+    send<void>({ type: 'heartbeats.rollup', now }),
 
   maintenancesGetAll: () => send<Maintenance[]>({ type: 'maintenances.getAll' }),
 

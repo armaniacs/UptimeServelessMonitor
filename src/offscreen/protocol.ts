@@ -8,7 +8,7 @@ export type DbRequest =
   | { type: 'heartbeats.add'; payload: Omit<Heartbeat, 'id'> }
   | { type: 'heartbeats.query'; monitor_id: number; since: number }
   | { type: 'heartbeats.recent'; monitor_id: number; limit: number }
-  | { type: 'heartbeats.prune'; now: number }
+  | { type: 'heartbeats.rollup'; now: number }
   | { type: 'maintenances.getAll' }
   | { type: 'maintenances.add'; payload: Omit<Maintenance, 'id'> }
   | { type: 'maintenances.update'; id: number; payload: Partial<Maintenance> }

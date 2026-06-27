@@ -11,7 +11,7 @@ export interface DbInterface {
   heartbeatsAdd(heartbeat: Omit<Heartbeat, 'id'>): Promise<Heartbeat>
   heartbeatsQuery(monitor_id: number, since: number): Promise<Heartbeat[]>
   heartbeatsRecent(monitor_id: number, limit: number): Promise<Heartbeat[]>
-  heartbeatsPrune(now?: number): Promise<void>
+  heartbeatsRollup(now?: number): Promise<void>
 
   // maintenances
   maintenancesGetAll(): Promise<Maintenance[]>
