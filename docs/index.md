@@ -30,6 +30,16 @@ Chrome 拡張で動作する、ブラウザベースの Web サービス死活�
 | ローカルステータスページ | 閲覧専用の公開用ページ |
 | USH 連携 | 匿名レポート送信（オプション） |
 
+## 関連プロジェクト
+
+Uptime Serverless は以下の 3 つのリポジトリで構成されています。
+
+| リポジトリ | 役割 | 技術 |
+|------------|------|------|
+| [UptimeServelessMonitor](https://github.com/yaar/UptimeServelessMonitor) | Chrome 拡張監視クライアント | TypeScript / Vue 3 |
+| [UptimeServelessHub](https://github.com/yaar/UptimeServelessHub) | レポート集計 Hub サーバー | Go |
+| [UptimeServelessProbe](https://github.com/yaar/UptimeServelessProbe) | シングルバイナリ Probe daemon | Go |
+
 ## クイックリンク
 
 - [インストール方法](./installation)

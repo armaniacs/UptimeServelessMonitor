@@ -2,7 +2,14 @@
 
 Chrome 拡張で動作する、ブラウザベースの Web サービス死活監視ツールです。外部サーバーやアカウント登録不要で、PC のブラウザから直接 HTTP / DNS / TCP / WebSocket / Keyword / JSON Query / Push 型の監視が行えます。
 
+USM は **Uptime Serverless** シリーズのクライアントです。サーバー側の集計 Hub（USH）やシングルバイナリ Probe（USP）と組み合わせることもできます。
+
 [![GitHub Pages](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://yaar.github.io/UptimeServelessMonitor/)
+
+## 関連リポジトリ
+
+- [UptimeServelessHub](https://github.com/yaar/UptimeServelessHub) - USM / USP からのレポートを集計する Hub サーバー
+- [UptimeServelessProbe](https://github.com/yaar/UptimeServelessProbe) - Go 製のシングルバイナリ Probe daemon
 
 ## 主な機能
 

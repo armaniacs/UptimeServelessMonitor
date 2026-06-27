@@ -48,6 +48,16 @@ src/
 └── status/        # ローカルステータスページ
 ```
 
+## 3 リポジトリ構成
+
+Uptime Serverless は以下の独立リポジトリで構成されています。
+
+- **UptimeServelessMonitor**（このリポジトリ）: Chrome 拡張クライアント
+- **UptimeServelessHub**: USH サーバー。USM / USP からのレポートを集計
+- **UptimeServelessProbe**: USP。Go 製シングルバイナリ Probe daemon
+
+USM からは USH へのレポート送信と、USP 用の設定エクスポートが可能です。
+
 ## Chrome 拡張の読み込み
 
 1. `make build` で `dist/` を生成
