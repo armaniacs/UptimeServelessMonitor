@@ -11,6 +11,26 @@
 
 ---
 
+## 結果サマリー（2026-06-27）
+
+**ライブラリ選定**: `installOpfsSAHPoolVfs`（SAH Pool VFS）を採用
+- SharedArrayBuffer / COOP/COEP ヘッダー不要で Chrome MV3 SW と相性が良い
+- Vite ビルドで Wasm（864KB）が自動的に `dist/assets/` に含まれた
+
+**ベンチマーク（in-memory モード）**:
+
+| 操作 | 件数 | 時間 |
+|------|------|------|
+| INSERT（トランザクションまとめ） | 10,000件 | 175ms |
+| SELECT（monitor_id + time 範囲） | 10,000件から全取得 | 22ms |
+
+**アーキテクチャ上の重要な発見**:
+- SAH Pool VFS は同時アクセス不可のため、ダッシュボード・ステータスページは **SW メッセージ経由** でデータを取得するアーキテクチャに変更が必要
+
+**判断**: PBI-24 は条件付きで進める。残タスクとして Chrome 拡張実機での OPFS 動作確認が必要（DevTools から `chrome.runtime.sendMessage({ type: 'spike-sqlite' }, console.log)` を実行）。
+
+---
+
 ## スパイク調査項目
 
 ### 必須確認事項
