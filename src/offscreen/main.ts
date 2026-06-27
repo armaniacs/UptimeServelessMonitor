@@ -23,8 +23,9 @@ worker.onerror = (err) => {
   console.error('[USM offscreen] worker error', err)
 }
 
-chrome.runtime.onMessage.addListener((msg: OffscreenMessage, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((msg: OffscreenMessage, sender, sendResponse) => {
   if (msg?.target !== 'offscreen') return false
+  if (sender.id !== chrome.runtime.id) return false
 
   const { requestId, request } = msg
 

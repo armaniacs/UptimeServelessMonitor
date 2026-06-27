@@ -35,7 +35,7 @@
     },
     {
       "resources": ["src/offscreen/index.html"],
-      "matches": ["<all_urls>"]
+      "matches": ["chrome-extension://*/*"]
     }
   ],
   "icons": {

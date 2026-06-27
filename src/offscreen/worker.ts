@@ -164,7 +164,9 @@ async function handle(req: DbRequest): Promise<DbResponse> {
 
       case 'monitors.update': {
         const { id, payload } = req
-        const entries = Object.entries(payload).filter(([k]) => k !== 'id')
+        const MONITOR_COLUMNS = new Set(['name','type','url','hash_mode','interval_sec','active','max_response_ms','keyword','keyword_absent','json_path','expected_value','tags','push_token'])
+        const entries = Object.entries(payload).filter(([k]) => k !== 'id' && MONITOR_COLUMNS.has(k))
+        if (entries.length === 0) return { ok: true, data: null }
         const fields = entries.map(([k]) => `${k} = ?`).join(', ')
         const values: (string | number | null)[] = entries.map(([k, v]) => {
           if (k === 'active' || k === 'keyword_absent') return v ? 1 : 0
