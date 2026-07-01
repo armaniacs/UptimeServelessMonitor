@@ -1,0 +1,73 @@
+{
+  "runId": "run-20260628060334",
+  "worker": "ln-634-test-coverage-auditor",
+  "identifier": "uptime-serverless-monitor",
+  "category": "Coverage Gaps",
+  "scanPath": "/Users/yaar/Playground/UptimeServelessMonitor/src",
+  "techStack": {
+    "language": "TypeScript",
+    "framework": "Vue 3",
+    "testFramework": "Vitest 3.2.6",
+    "environment": "jsdom + fake-indexeddb",
+    "runtime": "Chrome MV3 extension"
+  },
+  "summary": {
+    "score": 5.5,
+    "scoreLabel": "5.5/10",
+    "totalIssues": 8,
+    "critical": 0,
+    "high": 4,
+    "medium": 4,
+    "low": 0
+  },
+  "checks": {
+    "money_flow_coverage": {
+      "status": "pass",
+      "score": 10.0,
+      "notes": "No money-handling code exists in this project."
+    },
+    "security_flow_coverage": {
+      "status": "pass",
+      "score": 8.0,
+      "notes": "URL hashing and USH API-key reporting are tested. No auth/login layer exists."
+    },
+    "data_integrity_coverage": {
+      "status": "fail",
+      "score": 4.0,
+      "notes": "Migration orchestration, import/export, and Dexie cleanup are tested, but the actual SQLite client/worker pipeline is not exercised."
+    },
+    "core_journey_coverage": {
+      "status": "fail",
+      "score": 4.0,
+      "notes": "Probe algorithms and predicates are covered, but the monitoring cycle and dashboard/status UI are not."
+    }
+  },
+  "topFindings": [
+    {
+      "severity": "HIGH",
+      "file": "src/offscreen/worker.ts",
+      "check": "data_integrity_coverage",
+      "summary": "Actual SQLite worker implementation is not imported or exercised by tests; only equivalent SQL is duplicated in test helpers."
+    },
+    {
+      "severity": "HIGH",
+      "files": ["src/db/sqlite-client.ts", "src/offscreen/main.ts"],
+      "check": "data_integrity_coverage",
+      "summary": "Offscreen document lifecycle and request/response plumbing are untested."
+    },
+    {
+      "severity": "HIGH",
+      "file": "src/background/index.ts",
+      "check": "core_journey_coverage",
+      "summary": "Service worker monitoring cycle, notification orchestration, and maintenance integration are untested."
+    },
+    {
+      "severity": "HIGH",
+      "files": ["src/dashboard/composables/useMonitors.ts", "src/dashboard/composables/useHeartbeats.ts"],
+      "check": "core_journey_coverage",
+      "summary": "Dashboard composables for monitor CRUD and heartbeat loading are untested."
+    }
+  ],
+  "reportPath": ".hex-skills/runtime-artifacts/runs/run-20260628060334/audit-report/ln-634--uptime-serverless-monitor.md",
+  "fallback": "External shared/reference files and templates were unavailable (404); audit proceeded with built-in Read/Grep/Glob/Bash tools."
+}

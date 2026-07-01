@@ -19,6 +19,7 @@ export default defineConfig({
       input: {
         dashboard: path.resolve(__dirname, 'src/dashboard/index.html'),
         status: path.resolve(__dirname, 'src/status/index.html'),
+        offscreen: path.resolve(__dirname, 'src/offscreen/index.html'),
       },
     },
   },

@@ -6,11 +6,12 @@
  *  2. If done → return 'already-done'
  *  3. Open Dexie, read all tables
  *  4. If Dexie is empty and flag unset → no migration needed, set flag
- *  5. Send all data to Offscreen in a single atomic transaction (db.migrate)
+ *  5. Send all data to Offscreen via sqliteClient (single atomic transaction)
  *  6. On success → set flag; on failure → throw (SW continues on Dexie)
  */
 
 import { UsmDatabase } from './schema'
+import { sqliteClient } from './sqlite-client'
 import type { DexieDump } from '@/offscreen/protocol'
 
 const MIGRATION_FLAG = 'migration_v1_done'
@@ -34,17 +35,6 @@ async function readDexie(): Promise<DexieDump> {
   return { monitors, heartbeats, maintenances }
 }
 
-async function sendMigrate(dump: DexieDump): Promise<void> {
-  const response = await chrome.runtime.sendMessage({
-    target: 'offscreen',
-    requestId: `usm-migrate-${Date.now()}`,
-    request: { type: 'db.migrate', dexieData: dump },
-  })
-  if (!response?.ok) {
-    throw new Error(`Migration failed: ${response?.error ?? 'unknown error'}`)
-  }
-}
-
 export type MigrationResult =
   | 'already-done'
   | 'migrated'
@@ -61,8 +51,8 @@ export async function runMigrationIfNeeded(): Promise<MigrationResult> {
     return 'skipped-empty'
   }
 
-  // Throws on failure — caller catches and falls back to Dexie mode
-  await sendMigrate(dump)
+  // sqliteClient.dbMigrate ensures Offscreen exists before sending
+  await sqliteClient.dbMigrate(dump)
   await setMigrationDone()
   return 'migrated'
 }

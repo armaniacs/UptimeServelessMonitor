@@ -176,7 +176,48 @@ function rowToMaintenance(row: Row): Maintenance {
   }
 }
 
-async function handle(req: DbRequest): Promise<DbResponse> {
+function buildBatchInsertSql(table: string, columns: string[], rows: unknown[][]): { sql: string; params: unknown[] } {
+  const placeholders = rows.map(row => `(${row.map(() => '?').join(',')})`).join(',')
+  return {
+    sql: `INSERT INTO ${table} (${columns.join(',')}) VALUES ${placeholders}`,
+    params: rows.flat(),
+  }
+}
+
+async function batchInsert(
+  db: SQLiteDB,
+  table: string,
+  columns: string[],
+  rows: unknown[][],
+  batchSize: number,
+): Promise<void> {
+  for (let i = 0; i < rows.length; i += batchSize) {
+    const batch = rows.slice(i, i + batchSize)
+    const { sql, params } = buildBatchInsertSql(table, columns, batch)
+    await db.run(sql, params)
+  }
+}
+
+async function withTransaction<T>(db: SQLiteDB, fn: () => Promise<T>): Promise<T> {
+  await db.run('BEGIN')
+  try {
+    const result = await fn()
+    await db.run('COMMIT')
+    return result
+  } catch (err) {
+    await db.run('ROLLBACK')
+    throw err
+  }
+}
+
+export function resetWorkerDb(): void {
+  _db = null
+}
+
+export async function handle(req: DbRequest): Promise<DbResponse> {
+  // Respond immediately without DB init — used to detect listener readiness.
+  if (req.type === 'db.ping') return { ok: true, data: 'pong' }
+
   const db = await getDb()
 
   try {
@@ -379,10 +420,37 @@ async function handle(req: DbRequest): Promise<DbResponse> {
         return { ok: true, data: null }
       }
 
+      case 'monitors.import': {
+        return withTransaction(db, async () => {
+          const columns = [
+            'name', 'type', 'url', 'hash_mode', 'interval_sec', 'active',
+            'max_response_ms', 'keyword', 'keyword_absent', 'json_path',
+            'expected_value', 'tags', 'push_token',
+          ]
+          const rows = (req.monitors as Monitor[]).map(m => monitorToValues(m))
+          await batchInsert(db, 'monitors', columns, rows, 100)
+          return { ok: true, data: { count: rows.length } }
+        })
+      }
+
+      case 'db.purge': {
+        return withTransaction(db, async () => {
+          await db.run('DELETE FROM heartbeats')
+          await db.run('DELETE FROM heartbeats_hourly')
+          await db.run('DELETE FROM heartbeats_daily')
+          await db.run('DELETE FROM heartbeats_weekly')
+          await db.run('DELETE FROM maintenances')
+          await db.run('DELETE FROM monitors')
+          try {
+            await db.run('DELETE FROM sqlite_sequence')
+          } catch { /* may not exist */ }
+          return { ok: true, data: null }
+        })
+      }
+
       case 'db.migrate': {
         const dump = req.dexieData as DexieDump
-        await db.run('BEGIN')
-        try {
+        return withTransaction(db, async () => {
           await db.run('DELETE FROM heartbeats')
           await db.run('DELETE FROM maintenances')
           await db.run('DELETE FROM monitors')
@@ -390,20 +458,19 @@ async function handle(req: DbRequest): Promise<DbResponse> {
             await db.run('DELETE FROM sqlite_sequence WHERE name IN ("monitors","heartbeats","maintenances")')
           } catch { /* sqlite_sequence may not exist yet */ }
 
-          for (const m of dump.monitors) {
-            await db.run(
-              `INSERT INTO monitors
-                (id,name,type,url,hash_mode,interval_sec,active,max_response_ms,keyword,keyword_absent,json_path,expected_value,tags,push_token)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-              [m.id ?? null, ...monitorToValues(m)]
-            )
-          }
-          for (const h of dump.heartbeats) {
-            await db.run(
-              'INSERT INTO heartbeats (id,monitor_id,status,ping_ms,message,time) VALUES (?,?,?,?,?,?)',
-              [h.id ?? null, h.monitor_id, h.status, h.ping_ms, h.message, h.time]
-            )
-          }
+          const monitorColumns = [
+            'id', 'name', 'type', 'url', 'hash_mode', 'interval_sec', 'active',
+            'max_response_ms', 'keyword', 'keyword_absent', 'json_path',
+            'expected_value', 'tags', 'push_token',
+          ]
+          const monitorRows = dump.monitors.map(m => [m.id ?? null, ...monitorToValues(m)])
+          await batchInsert(db, 'monitors', monitorColumns, monitorRows, 100)
+
+          const heartbeatRows = dump.heartbeats.map(h => [
+            h.id ?? null, h.monitor_id, h.status, h.ping_ms, h.message, h.time,
+          ])
+          await batchInsert(db, 'heartbeats', ['id', 'monitor_id', 'status', 'ping_ms', 'message', 'time'], heartbeatRows, 500)
+
           for (const mn of dump.maintenances) {
             await db.run(
               `INSERT INTO maintenances
@@ -422,12 +489,8 @@ async function handle(req: DbRequest): Promise<DbResponse> {
               ]
             )
           }
-          await db.run('COMMIT')
           return { ok: true, data: { monitors: dump.monitors.length, heartbeats: dump.heartbeats.length, maintenances: dump.maintenances.length } }
-        } catch (err) {
-          await db.run('ROLLBACK')
-          throw err
-        }
+        })
       }
 
       default:

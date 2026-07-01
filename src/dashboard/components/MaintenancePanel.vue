@@ -29,9 +29,14 @@ const targetAll = ref(true)
 const error = ref('')
 
 async function load() {
-  maintenances.value = await db.maintenancesGetAll()
-  monitors.value = await db.monitorsGetAll()
-  loading.value = false
+  try {
+    maintenances.value = await db.maintenancesGetAll()
+    monitors.value = await db.monitorsGetAll()
+  } catch (err) {
+    console.error('[USM dashboard] failed to load maintenance data', err)
+  } finally {
+    loading.value = false
+  }
 }
 
 onMounted(load)

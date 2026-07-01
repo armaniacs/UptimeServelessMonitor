@@ -20,17 +20,34 @@ vi.stubGlobal('chrome', {
       },
     },
   },
+  offscreen: {
+    Reason: { WORKERS: 'WORKERS' },
+    hasDocument: vi.fn(() => Promise.resolve(true)),
+    createDocument: vi.fn(() => Promise.resolve()),
+  },
   runtime: {
     sendMessage: (msg: unknown) => {
       sentMessages.push(msg)
       // Simulate successful migration response
       return Promise.resolve({ ok: true, data: { monitors: 0, heartbeats: 0, maintenances: 0 } })
     },
+    connect: vi.fn(() => ({
+      disconnect: vi.fn(),
+      onMessage: {
+        addListener: vi.fn((cb: (msg: { ok: boolean; error?: string }) => void) => {
+          cb({ ok: true })
+        }),
+      },
+      onDisconnect: {
+        addListener: vi.fn(),
+      },
+    })),
   },
 })
 
 describe('runMigrationIfNeeded', () => {
   beforeEach(() => {
+    vi.resetModules()
     Object.keys(storedFlags).forEach(k => delete storedFlags[k])
     sentMessages.length = 0
   })
@@ -78,15 +95,11 @@ describe('runMigrationIfNeeded', () => {
     await dexie.monitors.add({ name: 'fail-test', type: 'http', url: 'https://y.com', hash_mode: 'path', interval_sec: 60, active: true })
 
     // Override to simulate failure
-    vi.stubGlobal('chrome', {
-      ...chrome,
-      runtime: {
-        sendMessage: () => Promise.resolve({ ok: false, error: 'OPFS unavailable' }),
-      },
-    })
+    ;(chrome as any).runtime.sendMessage = () =>
+      Promise.resolve({ ok: false, error: 'OPFS unavailable' })
 
     const { runMigrationIfNeeded } = await import('@/db/migration')
-    await expect(runMigrationIfNeeded()).rejects.toThrow('Migration failed')
+    await expect(runMigrationIfNeeded()).rejects.toThrow('db.migrate failed')
     expect(storedFlags['migration_v1_done']).toBeUndefined()
   })
 })

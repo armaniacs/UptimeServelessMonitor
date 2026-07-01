@@ -215,7 +215,8 @@ describe('rollup — extended モード', () => {
     const now = Date.now()
     const cutoff15m = now - DAILY_MS
     // 15ヶ月超の daily 行を挿入（同じ週に2日分）
-    const weekBase = Math.floor((cutoff15m - DAY) / WEEK) * WEEK
+    // 2週間分古くなるよう安全マージンを持って配置（曜日依存を排除）
+    const weekBase = Math.floor((cutoff15m - 3 * DAY) / WEEK) * WEEK - WEEK
     await db.run(
       'INSERT INTO heartbeats_daily (monitor_id, day, avg_ping_ms, up_count, total_count) VALUES (?,?,?,?,?)',
       [1, weekBase + DAY, 100, 22, 24]

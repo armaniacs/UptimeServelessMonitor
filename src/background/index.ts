@@ -1,4 +1,4 @@
-import { sqliteClient as db, resetOffscreenReady } from '@/db/sqlite-client'
+import { sqliteClient as db, resetOffscreenReady, ensureOffscreen } from '@/db/sqlite-client'
 import { runMigrationIfNeeded } from '@/db/migration'
 import { checkHttp, checkDns, checkTcp, checkKeyword, checkJsonQuery, checkWebSocket } from './monitor'
 import { checkWithRetry } from './retry'
@@ -27,7 +27,7 @@ chrome.alarms.get(ALARM_NAME, alarm => {
 })
 
 // Offscreen起動 + 移行（失敗しても SW は動作継続）
-initDb().then(() => runIfCooledDown())
+initDb().then(() => runIfCooledDown()).catch(() => {})
 
 chrome.action.onClicked.addListener(() => {
   const url = chrome.runtime.getURL('src/dashboard/index.html')
@@ -55,6 +55,17 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
 })
 
+// Extension pages connect on this port to wake the SW and wait for the offscreen document.
+// Using a port (not sendMessage) keeps the SW alive while ensureOffscreen() runs async.
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== 'ensure-offscreen') return
+  let disconnected = false
+  port.onDisconnect.addListener(() => { disconnected = true })
+  void ensureOffscreen()
+    .then(() => { if (!disconnected) port.postMessage({ ok: true }) })
+    .catch((err) => { if (!disconnected) port.postMessage({ ok: false, error: String(err) }) })
+})
+
 // 外部ページからのPush受信（Dead Man's Switch）
 chrome.runtime.onMessageExternal.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === 'push' && typeof msg.token === 'string') {
@@ -66,13 +77,15 @@ chrome.runtime.onMessageExternal.addListener((msg, _sender, sendResponse) => {
 })
 
 async function initDb(): Promise<void> {
+  // Always ensure the offscreen document exists first.
+  // runMigrationIfNeeded fast-paths to 'already-done' and never calls ensureOffscreen,
+  // so we must call it explicitly here on every SW startup.
+  await ensureOffscreen()
   try {
-    // Offscreen が既にある場合は再生成しない（resetOffscreenReady で次回再チェック）
     const result = await runMigrationIfNeeded()
     console.log('[USM] migration:', result)
   } catch (err) {
     console.warn('[USM] migration failed, continuing', err)
-    // SW アンロード時に Offscreen が残るケースに備えてフラグリセット
     resetOffscreenReady()
   }
 }

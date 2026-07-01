@@ -10,8 +10,13 @@ export function useMonitors() {
   let timer: ReturnType<typeof setInterval> | null = null
 
   async function load() {
-    monitors.value = await db.monitorsGetAll()
-    loading.value = false
+    try {
+      monitors.value = await db.monitorsGetAll()
+    } catch (err) {
+      console.error('[USM dashboard] failed to load monitors', err)
+    } finally {
+      loading.value = false
+    }
   }
 
   async function addMonitor(monitor: Omit<Monitor, 'id'>) {

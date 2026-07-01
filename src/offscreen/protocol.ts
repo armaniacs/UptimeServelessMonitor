@@ -5,6 +5,7 @@ export type DbRequest =
   | { type: 'monitors.add'; payload: Omit<Monitor, 'id'> }
   | { type: 'monitors.update'; id: number; payload: Partial<Monitor> }
   | { type: 'monitors.delete'; id: number }
+  | { type: 'monitors.import'; monitors: Omit<Monitor, 'id'>[] }
   | { type: 'heartbeats.add'; payload: Omit<Heartbeat, 'id'> }
   | { type: 'heartbeats.query'; monitor_id: number; since: number; mode: RetentionMode }
   | { type: 'heartbeats.recent'; monitor_id: number; limit: number }
@@ -14,6 +15,7 @@ export type DbRequest =
   | { type: 'maintenances.update'; id: number; payload: Partial<Maintenance> }
   | { type: 'maintenances.delete'; id: number }
   | { type: 'db.migrate'; dexieData: DexieDump }
+  | { type: 'db.purge' }
   | { type: 'db.ping' }
 
 export type DbResponse<T = unknown> =

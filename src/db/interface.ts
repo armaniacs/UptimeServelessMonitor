@@ -1,4 +1,5 @@
 import type { Monitor, Heartbeat, Maintenance, RetentionMode } from '@/shared/types'
+import type { DexieDump } from '@/offscreen/protocol'
 
 export interface DbInterface {
   // monitors
@@ -12,6 +13,11 @@ export interface DbInterface {
   heartbeatsQuery(monitor_id: number, since: number, mode: RetentionMode): Promise<Heartbeat[]>
   heartbeatsRecent(monitor_id: number, limit: number): Promise<Heartbeat[]>
   heartbeatsRollup(now: number, mode: RetentionMode): Promise<void>
+
+  // bulk operations
+  monitorsImport(monitors: Omit<Monitor, 'id'>[]): Promise<{ count: number }>
+  dbPurge(): Promise<void>
+  dbMigrate(dexieData: DexieDump): Promise<{ monitors: number; heartbeats: number; maintenances: number }>
 
   // maintenances
   maintenancesGetAll(): Promise<Maintenance[]>

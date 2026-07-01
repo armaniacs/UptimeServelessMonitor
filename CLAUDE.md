@@ -20,7 +20,7 @@ npm test           # run tests (Vitest)
 
 - **`@` alias** resolves to `src/`
 - **Monitor types**: `http`, `dns`, `tcp`, `keyword`, `json_query`, `websocket`, `push`
-- **DB（現状）**: Dexie (`UptimeServerlessMonitor`, version 3) — tables: `monitors`, `heartbeats`, `maintenances`
+- **DB**: SQLite (OPFS via `@subframe7536/sqlite-wasm`) — tables: `monitors`, `heartbeats`, `maintenances` + rollup tables. Dexie は移行ソースのみ。
 - **Settings**: `chrome.storage.local` key `"settings"` (not in IndexedDB)
 - **Session state**: `chrome.storage.session` — `lastRunAt`, `lastNotifiedAt_<id>`
 
@@ -29,7 +29,7 @@ npm test           # run tests (Vitest)
 | PBI | 状態 | 内容 |
 |-----|------|------|
 | PBI-23 | ✅ 完了 | スパイク調査。SW での OPFS 直接アクセスは不可と判明 |
-| PBI-24 | 📋 未着手 | Offscreen Document + Worker + `@subframe7536/sqlite-wasm` で移行実装 |
+| PBI-24 | ✅ 完了 | Offscreen Document + Worker + `@subframe7536/sqlite-wasm` で移行実装 |
 
 **PBI-23 結論**: `@sqlite.org/sqlite-wasm` の全 OPFS VFS は `createSyncAccessHandle`（Dedicated Worker 専用）を必要とするため SW では動作しない。正解アーキテクチャは `SW → Offscreen Document → Dedicated Worker → OPFSCoopSyncVFS`。
 

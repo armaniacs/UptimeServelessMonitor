@@ -22,11 +22,16 @@ export function useHeartbeats(monitorId: number | Ref<number>) {
       loading.value = false
       return
     }
-    const settings = await getSettings()
-    const mode = settings.retention_mode
-    const cutoff = Date.now() - FIFTEEN_MONTHS_MS
-    heartbeats.value = await db.heartbeatsQuery(id, cutoff, mode)
-    loading.value = false
+    try {
+      const settings = await getSettings()
+      const mode = settings.retention_mode
+      const cutoff = Date.now() - FIFTEEN_MONTHS_MS
+      heartbeats.value = await db.heartbeatsQuery(id, cutoff, mode)
+    } catch (err) {
+      console.error('[USM dashboard] failed to load heartbeats', err)
+    } finally {
+      loading.value = false
+    }
   }
 
   if (typeof monitorId === 'object') {

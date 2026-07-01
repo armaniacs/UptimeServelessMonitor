@@ -2,17 +2,6 @@
 
 **Uptime Serverless Monitor (USM)** is a Chrome Extension (Manifest V3) that runs uptime monitoring entirely in the browser via a Service Worker — no server required.
 
-## High-Level Structure（現状: Dexie + IndexedDB）
-
-```
-Chrome Extension (MV3)
-├── Service Worker (background)   — monitoring engine, alarms, notifications
-├── Dashboard (Vue 3 SPA)         — monitor management, charts, settings
-└── Status Page (Vue 3 SPA)       — public-facing read-only status page
-
-全コンテキストが同一 IndexedDB（Dexie）を直接共有
-```
-
 ## High-Level Structure（PBI-24 以降: SQLite Wasm + OPFS）
 
 PBI-23 スパイク（2026-06-27）で Service Worker から OPFS に直接アクセスできないことが判明。
@@ -41,7 +30,6 @@ Chrome Extension (MV3)
 | Extension | Chrome MV3 / Service Worker |
 | Frontend | Vue 3 + Tailwind CSS v4 |
 | Build | Vite 6 + `@crxjs/vite-plugin` |
-| Database（現状） | Dexie (IndexedDB wrapper) |
 | Database（PBI-24〜） | `@subframe7536/sqlite-wasm` + OPFSCoopSyncVFS via Offscreen+Worker |
 | Charts | Chart.js + chartjs-adapter-date-fns |
 | Tests | Vitest + jsdom + fake-indexeddb |
@@ -66,7 +54,6 @@ Chrome Extension (MV3)
 ## Key Design Decisions
 
 - **Serverless**: All monitoring runs in the browser Service Worker. No backend needed.
-- **IndexedDB via Dexie（現状）**: Monitors and heartbeats persist locally. SW・ダッシュボード・ステータスページが共有。
-- **SQLite Wasm via Offscreen（PBI-24〜）**: OPFS への書き込みは Dedicated Worker のみ可能なため、Offscreen Document を仲介層として使用。ダッシュボードは SW 経由でデータを取得。
+- **SQLite Wasm via Offscreen（実装済み）**: OPFS への書き込みは Dedicated Worker のみ可能なため、Offscreen Document を仲介層として使用。ダッシュボードは SW 経由でデータを取得。
 - **Chrome Alarms API**: Fires every 1 minute to trigger monitoring cycles.
 - **Optional USH integration**: Heartbeat data can be POSTed to an external Uptime Status Hub (USH) endpoint.
