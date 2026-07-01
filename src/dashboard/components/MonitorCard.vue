@@ -9,6 +9,7 @@ const props = defineProps<{
   monitor: Monitor
   selected?: boolean
   inMaintenance?: boolean
+  lineWidth?: 1 | 3 | 5
 }>()
 
 const emit = defineEmits<{
@@ -55,8 +56,8 @@ const latestPing = computed(() =>
           🔧
         </span>
         <div class="min-w-0">
-          <h3 class="font-semibold text-white">{{ monitor.name }}</h3>
-          <p v-if="monitor.type !== 'push'" class="text-xs text-gray-500 truncate max-w-xs">{{ monitor.url }}</p>
+          <h3 class="font-semibold text-white cursor-pointer hover:text-blue-400 transition" @click.stop="emit('edit', monitor.id!)">{{ monitor.name }}</h3>
+          <p v-if="monitor.type !== 'push'" class="text-xs text-gray-500 truncate max-w-xs cursor-pointer hover:text-blue-400 transition" @click.stop="emit('edit', monitor.id!)">{{ monitor.url }}</p>
           <div v-if="(monitor.tags ?? []).length > 0" class="flex flex-wrap gap-1 mt-1">
             <span
               v-for="tag in monitor.tags ?? []"
@@ -107,7 +108,7 @@ const latestPing = computed(() =>
 
     <div class="mt-4">
       <HeartbeatBar :heartbeats="heartbeats" />
-      <ResponseTimeChart :heartbeats="heartbeats" />
+      <ResponseTimeChart :heartbeats="heartbeats" :line-width="props.lineWidth" />
     </div>
   </div>
 </template>

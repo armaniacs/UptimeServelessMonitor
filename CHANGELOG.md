@@ -1,0 +1,98 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+---
+
+## [0.5.0] - 2026-06-28
+
+### Added
+
+- **PBI-25 heartbeats 段階的集約**: 7日間の生データ保持後、1時間集約データを90日間保持する tiered rollup を導入。
+- **PBI-26 heartbeats 拡張保持モード**: 1日 / 1週間の段階集約を追加。最大15ヶ月間のデータ保持モードを提供。
+- **PBI-26 保持モード設定UI**: エクステンデッドリテンション設定パネルを Dashboard に追加。
+- **PBI-27 グラフ線太さ設定**: レスポンスタイムグラフの線の太さを設定パネルから変更可能に（1px/3px/5px）。
+- **PBI-28 モニターカード名前クリックで編集**: モニター名・URLをクリックすると編集モーダルが開く。
+
+---
+
+## [0.4.0] - 2026-06-27
+
+### Added
+
+- **PBI-23 SQLite Wasm スパイク**: OPFS パフォーマンス評価、Dedicated Worker による SQLite 動作検証を実施。
+- **PBI-24 SQLite Wasm へのDB移行**: Dexie + IndexedDB から OPFS 上の SQLite へ移行。Offscreen Document + Worker アーキテクチャを導入。
+- **PBI-13 Push型監視（Dead Man's Switch）**: Push heartbeat による「生存信号」方式の監視を追加。
+- **PBI-17 メンテナンス期間設定**: 監視を一時停止するメンテナンスウィンドウを追加。
+
+### Removed
+
+- **PBI-11 SSL証明書有効期限監視**: スパイク調査の結果、`WebRequestSecurityInfo` が Developer flag 未解除では取得不可と判明し、機能追加を断念。
+
+### Fixed
+
+- `cleanup` テストの安定化: 固定 `now` の注入により日付境界起因のフレーキーを解消。
+
+---
+
+## [0.3.0] - 2026-06-26
+
+### Added
+
+- **PBI-09 統計サマリー**: Ping / 稼働率の 24h / 30d / 90d サマリーとタブ切替チャートを追加。
+- **PBI-10 Keyword / JSON Query 監視**: `keyword_absent` モード、レスポンス JSON のパス解決 (`resolvePath`) を実装。
+- **PBI-12 TCP Port 監視**: `host:port` 形式での TCP 接続確認を追加。
+- **PBI-14 モニター編集UI**: AddMonitorModal を編集モード対応に拡張し、既存モニターの再設定が可能に。
+- **PBI-15 通知カスタマイズ**: DOWN 再通知間隔の調整、回復通知の ON/OFF を追加。
+- **PBI-16 ローカルステータスページ**: サイレント監視ダッシュボード（別内蔵ページ）を追加。
+- **PBI-18 モニタータグとフィルタ**: モニターへのタグ付与とタグ別フィルタリングを追加。
+- **PBI-19 レスポンスタイム閾値アラート**: `max_response_ms` 超過時に DOWN として記録する閾値アラートを追加。
+- **PBI-20 USPインポート**: `usm-config.json` からモニター設定を一括復元するインポート機能を追加。
+- **PBI-21 拡張アイコンバッジ**: DOWN 件数を拡張アイコンにリアルタイム反映。
+- **PBI-22 WebSocket 監視**: `wss://` ハンドシェイク成否による死活監視を追加。
+- Probe Log パネル: モニターカードクリックで生の監視ログを表示。
+- 初回登録・再起動・suspend 復帰時に即時監視を実行する即时トリガー。
+- `make build/test/dev/clean` を提供する Makefile を追加。
+
+### Fixed
+
+- アラーム未作成時に発生する `active` Boolean 比較バグを修正。
+
+---
+
+## [0.2.0] - 2026-06-25
+
+### Added
+
+- **PBI-02 DOWN検知とChrome通知**: 3回リトライロジックによる DOWN 検知、Chrome 通知を実装。
+- **PBI-03 ハートビートバー**: 90日間の稼働履歴をブロック表示。
+- **PBI-04 レスポンスタイムグラフ**: Chart.js によるレスポンスタイムの折れ線グラフ。
+- **PBI-05 DNS/DoH 監視**: Cloudflare DoH 経由での DNS レコード確認を実装。
+- **PBI-06 USH連携レポート**: SHA-256 ハッシュによる USH への匿名レポート送信を実装。
+- **PBI-07 USP設定エクスポート**: `usm-config.json` としてモニター設定をダウンロード。
+- **PBI-08 データ保持自動管理**: 90日 / 100,000 件を上限に自動クリーンアップ。
+- ダッシュボードを popup からフルタブに変更。
+
+### Fixed
+
+- アイコンを有効な PNG（16/48/128px、緑色）に置換。
+
+---
+
+## [0.1.0] - 2026-06-24
+
+### Added
+
+- **PBI-01 HTTP監視 MVP**: プロジェクト基盤、Service Worker、IndexedDB（Dexie）によるモニター管理、ダッシュボードを提供。
+- リポジトリ初期化。
+
+---
+
+[0.1.0]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.1.0
+[0.2.0]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.2.0
+[0.3.0]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.3.0
+[0.4.0]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.4.0
+[0.5.0]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.5.0

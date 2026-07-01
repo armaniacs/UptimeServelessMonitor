@@ -5,6 +5,7 @@ import { DEFAULT_SETTINGS } from '@/shared/types'
 import { buildExportJson } from '@/shared/export'
 import { parseImportJson } from '@/shared/import'
 import MaintenancePanel from './MaintenancePanel.vue'
+import { sqliteClient as db } from '@/db/sqlite-client'
 
 const emit = defineEmits<{ close: [] }>()
 
@@ -33,6 +34,7 @@ function save() {
     notify_re_alert_minutes: settings.value.notify_re_alert_minutes,
     notify_on_recovery: settings.value.notify_on_recovery,
     retention_mode: settings.value.retention_mode,
+    chart_line_width: settings.value.chart_line_width,
   }
   if (ushEndpoint.value.trim() && ushApiKey.value.trim()) {
     toSave.ush = { endpoint: ushEndpoint.value.trim(), api_key: ushApiKey.value.trim() }
@@ -43,8 +45,7 @@ function save() {
 }
 
 async function exportForUsp() {
-  const { db } = await import('@/db')
-  const monitors = await db.monitors.toArray()
+  const monitors = await db.monitorsGetAll()
   const ushConf: UshConfig | undefined =
     ushEndpoint.value.trim() && ushApiKey.value.trim()
       ? { endpoint: ushEndpoint.value.trim(), api_key: ushApiKey.value.trim() }
@@ -74,10 +75,7 @@ async function importFromFile() {
       alert(`インポートエラー: ${(e as Error).message}`)
       return
     }
-    const { db } = await import('@/db')
-    for (const monitor of parsed.monitors) {
-      await db.monitors.add(monitor)
-    }
+    await db.monitorsImport(parsed.monitors)
     if (parsed.ush && confirm('USH設定も上書きしますか？')) {
       const current = await new Promise<AppSettings>(r => chrome.storage.local.get('settings', d => r({ ...DEFAULT_SETTINGS, ...(d['settings'] ?? {}) })))
       chrome.storage.local.set({ settings: { ...current, ush: parsed.ush } })
@@ -95,9 +93,7 @@ function openStatusPage() {
 
 async function clearAllData() {
   if (!confirm('全データを削除しますか？この操作は元に戻せません。')) return
-  const { db } = await import('@/db')
-  await db.heartbeats.clear()
-  await db.monitors.clear()
+  await db.dbPurge()
   chrome.storage.local.clear()
   emit('close')
 }
@@ -153,6 +149,22 @@ async function clearAllData() {
         <input v-model="settings.notify_on_recovery" type="checkbox" class="accent-green-500" />
         回復時に通知する
       </label>
+    </section>
+
+    <!-- グラフ設定 -->
+    <section class="space-y-3">
+      <h3 class="text-sm font-medium text-gray-300">グラフ設定</h3>
+      <div class="flex gap-2 items-center">
+        <label class="text-sm text-gray-400 w-32 shrink-0">グラフ線太さ</label>
+        <select
+          v-model.number="settings.chart_line_width"
+          class="flex-1 bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none"
+        >
+          <option :value="1">細い（1px）</option>
+          <option :value="3">標準（3px）</option>
+          <option :value="5">太い（5px）</option>
+        </select>
+      </div>
     </section>
 
     <!-- データ保持ポリシー -->

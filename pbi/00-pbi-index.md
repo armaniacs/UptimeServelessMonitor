@@ -1,6 +1,6 @@
 # USM PBI インデックス
 
-最終更新: 2026-06-27（PBI は各リポジトリに配置）
+最終更新: 2026-07-01（PBI は各リポジトリに配置）
 
 ---
 
@@ -42,8 +42,12 @@
 | 20 | [feat-usp-import](2026-06-26-20-feat-usp-import.md) | USPインポート（設定の一括復元） | ✅ | ⭐⭐ |
 | 21 | [feat-badge-display](2026-06-26-21-feat-badge-display.md) | 拡張アイコンバッジ（DOWN件数表示） | ✅ | ⭐ |
 | 22 | [feat-websocket-monitor](2026-06-26-22-feat-websocket-monitor.md) | WebSocket監視 | ✅ | ⭐⭐ |
-| 23 | [spike-sqlite-wasm](2026-06-27-23-spike-sqlite-wasm.md) | SQLite Wasm 導入スパイク（OPFS / 時系列性能検証） | 📋 | 🔬 |
-| 24 | [feat-sqlite-wasm-migration](2026-06-27-24-feat-sqlite-wasm-migration.md) | SQLite Wasm へのDB移行（Dexie + IndexedDB 置き換え） | 📋 | ⭐⭐⭐⭐ |
+| 23 | [spike-sqlite-wasm](2026-06-27-23-spike-sqlite-wasm.md) | SQLite Wasm 導入スパイク（OPFS / 時系列性能検証） | ✅ | 🔬 |
+| 24 | [feat-sqlite-wasm-migration](2026-06-27-24-feat-sqlite-wasm-migration.md) | SQLite Wasm へのDB移行（Dexie + IndexedDB 置き換え） | ✅ | ⭐⭐⭐⭐ |
+| 25 | [feat-heartbeat-rollup](2026-06-27-25-feat-heartbeat-rollup.md) | heartbeats の段階的集約（7日生データ→1時間集約90日保持） | ✅ | ⭐⭐⭐ |
+| 26 | [feat-extended-retention](2026-06-28-26-feat-extended-retention.md) | heartbeats 拡張保持モード（1日/1週間段階集約・15ヶ月保持） | ✅ | ⭐⭐⭐ |
+| 27 | [feat-chart-line-width](2026-07-01-27-feat-chart-line-width.md) | グラフ線太さ設定（1px/3px/5px） | ✅ | ⭐ |
+| 28 | [feat-monitor-card-click-edit](2026-07-01-28-feat-monitor-card-click-edit.md) | モニターカード名前クリックで編集 | ✅ | ⭐ |
 
 **難易度: ⭐=小（〜半日）、⭐⭐=中（1日）、⭐⭐⭐=大（2日以上 or 不確実性あり）**
 
@@ -51,11 +55,10 @@
 
 ## 進捗サマリー
 
-- **完了**: 01〜10、12、14〜22 → **21件 / 22件**
+- **完了**: 01〜10、12、14〜28 → **27件 / 28件**
 - **実現不可・Close**: 11（SSL証明書） → **1件**
 - **未着手**: （なし）
-- **スパイク調査待ち**: 11（SSL証明書） → **1件**
-- **テスト数**: 122件 / 19ファイル（2026-06-27時点。cleanup.test.ts の 1 件は既存の時間依存型失敗）
+- **テスト数**: 314件 / 40ファイル（2026-07-01時点）
 
 ---
 
@@ -83,8 +86,16 @@ src/
 │   ├── maintenance.ts    # isInMaintenance（メンテナンス期間判定）
 │   └── push.ts           # handlePushHeartbeat / checkPushTimeout（Push型監視）
 ├── db/
-│   ├── schema.ts         # UsmDatabase (Dexie) — version管理はここ
-│   └── cleanup.ts        # pruneHeartbeats（90日/10万件）
+│   ├── interface.ts       # DbInterface 型定義
+│   ├── schema.ts          # UsmDatabase (Dexie) — 移行読み込みのみ
+│   ├── migration.ts       # Dexie → SQLite ワンタイム移行
+│   ├── sqlite-client.ts   # SW→Offscreen SQLite クライアント
+│   └── cleanup.ts         # pruneHeartbeats（SQL版、worker.ts 内に実装）
+├── offscreen/
+│   ├── index.html         # Offscreen Document HTML
+│   ├── main.ts            # Offscreen エントリポイント（SW↔Worker 中継）
+│   ├── worker.ts          # Dedicated Worker（SQLite + OPFS 操作）
+│   └── protocol.ts        # SW↔Offscreen メッセージスキーマ
 ├── shared/
 │   ├── types.ts          # Monitor / Heartbeat / AppSettings 型定義
 │   ├── hash.ts           # SHA-256 URL ハッシュ（USH用）
@@ -128,11 +139,24 @@ src/
 
 ## DB スキーマ履歴
 
+### Dexie (IndexedDB) — 移行読み込みのみ
+
 | version | 変更内容 |
 |---------|---------|
 | 1 | `monitors` / `heartbeats` 初期スキーマ |
 | 2 | `monitors` に optional `tags` フィールドを追加（PBI-18） |
 | 3 | `maintenances` テーブルを追加（PBI-17） |
+
+### SQLite (OPFS) — メインストレージ
+
+| テーブル | 用途 |
+|----------|------|
+| `monitors` | モニター設定 |
+| `heartbeats` | 直近7日の生ハートビート |
+| `heartbeats_hourly` | 7〜90日の1時間集約（PBI-25） |
+| `heartbeats_daily` | 90日〜15ヶ月の1日集約（PBI-26） |
+| `heartbeats_weekly` | 15ヶ月超の1週間集約（PBI-26） |
+| `maintenances` | メンテナンス期間 |
 
 > **注意**: PBI-10〜22で追加した `keyword` / `max_response_ms` 等のフィールドは optional のため DB version up 不要（Dexie はインデックス定義のみ管理）。
 
@@ -141,10 +165,10 @@ src/
 ## テスト環境
 
 - **テストフレームワーク**: Vitest v3
-- **DBモック**: `fake-indexeddb/auto`（`tests/setup.ts` で自動適用）
+- **DBモック**: `@subframe7536/sqlite-wasm` + `useMemoryStorage`（in-memory SQLite）/ `fake-indexeddb`（移行テスト）
 - **fetchモック**: `vi.stubGlobal('fetch', ...)` をテスト内で使用
-- **現在のテスト数**: 122件（19ファイル。cleanup.test.ts の 1 件は既存の時間依存型失敗）
-- **実行コマンド**: `make test` または `npx vitest run`
+- **現在のテスト数**: 272件（37ファイル）
+- **実行コマンド**: `npm test`
 
 ---
 
@@ -159,6 +183,8 @@ src/
 | `webRequest.getSecurityInfo` | MV3での利用可否は要スパイク確認（PBI-11） |
 | SW ライフサイクル | Service Workerは非アクティブ時にアンロードされる。`chrome.alarms` が再起動させる |
 | IndexedDB | SW・ダッシュボードページ・ステータスページ間で同一DBを共有できる |
+| Offscreen Document | Chrome 109+。SW→Offscreen→Worker で OPFS にアクセス |
+| OPFS | Dedicated Worker 内の `createSyncAccessHandle` でのみ書き込み可能 |
 
 ---
 

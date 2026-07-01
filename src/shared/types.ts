@@ -48,6 +48,8 @@ export interface UshConfig {
 
 export type RetentionMode = 'compact' | 'extended'
 
+export type ChartLineWidth = 1 | 3 | 5
+
 export interface AppSettings {
   ush?: UshConfig
   doh_provider: string
@@ -55,6 +57,7 @@ export interface AppSettings {
   notify_re_alert_minutes: number   // 0 = 毎回通知
   notify_on_recovery: boolean
   retention_mode: RetentionMode
+  chart_line_width: ChartLineWidth
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -63,4 +66,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   notify_re_alert_minutes: 0,
   notify_on_recovery: true,
   retention_mode: 'extended',
+  chart_line_width: 3,
 }

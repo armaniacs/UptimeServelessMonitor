@@ -9,6 +9,7 @@ const props = defineProps<{
   heartbeats: Heartbeat[]
   monitorName: string
   monitorType: string
+  lineWidth?: 1 | 3 | 5
 }>()
 
 const stats = computed(() => computeStats(props.heartbeats))
@@ -55,7 +56,7 @@ function formatTime(ts: number): string {
 
     <!-- チャートタブ -->
     <div v-if="activeTab === 'chart'" class="flex-1 min-h-0">
-      <ResponseTimeChart :heartbeats="heartbeats" :tall="true" />
+      <ResponseTimeChart :heartbeats="heartbeats" :tall="true" :line-width="props.lineWidth" />
     </div>
 
     <!-- ログタブ -->

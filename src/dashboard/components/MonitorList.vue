@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import type { Monitor, Maintenance } from '@/shared/types'
+import type { Monitor, Maintenance, AppSettings } from '@/shared/types'
+import { DEFAULT_SETTINGS } from '@/shared/types'
 import { sqliteClient as db } from '@/db/sqlite-client'
 import { useMonitors } from '../composables/useMonitors'
 import { useHeartbeats } from '../composables/useHeartbeats'
@@ -16,6 +17,7 @@ const editingMonitor = ref<Monitor | null>(null)
 const selectedId = ref<number | null>(null)
 const activeTag = ref<string | null>(null)
 const maintenances = ref<Maintenance[]>([])
+const settings = ref<AppSettings>({ ...DEFAULT_SETTINGS })
 let maintenanceTimer: ReturnType<typeof setInterval> | null = null
 
 async function loadMaintenances() {
@@ -25,6 +27,11 @@ async function loadMaintenances() {
 onMounted(() => {
   void loadMaintenances()
   maintenanceTimer = setInterval(() => void loadMaintenances(), 10_000)
+  // 設定を読み込む
+  chrome.storage.local.get('settings', result => {
+    const s = result['settings'] as AppSettings | undefined
+    if (s) settings.value = { ...DEFAULT_SETTINGS, ...s }
+  })
 })
 
 onUnmounted(() => {
@@ -113,6 +120,7 @@ const { heartbeats: selectedHeartbeats } = useHeartbeats(selectedIdRef)
           :monitor="monitor"
           :selected="monitor.id === selectedId"
           :in-maintenance="isMonitorInMaintenance(monitor)"
+          :line-width="settings.chart_line_width"
           @select="onSelect"
           @toggle="toggleActive"
           @delete="onDelete"
@@ -130,6 +138,7 @@ const { heartbeats: selectedHeartbeats } = useHeartbeats(selectedIdRef)
         :heartbeats="selectedHeartbeats"
         :monitor-name="selectedMonitor.name"
         :monitor-type="selectedMonitor.type"
+        :line-width="settings.chart_line_width"
       />
     </div>
     <div

@@ -19,6 +19,7 @@ Chart.register(LineController, LineElement, PointElement, LinearScale, TimeScale
 const props = defineProps<{
   heartbeats: Heartbeat[]
   tall?: boolean
+  lineWidth?: 1 | 3 | 5
 }>()
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
@@ -45,6 +46,7 @@ function buildChart() {
           fill: true,
           tension: 0.3,
           pointRadius: 2,
+          borderWidth: props.lineWidth ?? 3,
         },
       ],
     },
@@ -63,13 +65,14 @@ function buildChart() {
           title: { display: true, text: 'ms', color: '#6b7280' },
         },
       },
+      animation: false,
       plugins: { legend: { display: false } },
     },
   })
 }
 
 onMounted(buildChart)
-watch(() => props.heartbeats, buildChart, { deep: false })
+watch(() => [props.heartbeats, props.lineWidth], buildChart, { deep: false })
 </script>
 
 <template>

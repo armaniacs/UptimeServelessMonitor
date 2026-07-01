@@ -1,6 +1,29 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { mount } from '@vue/test-utils'
 import { buildChartData } from '@/dashboard/response-chart-logic'
+import ResponseTimeChart from '@/dashboard/components/ResponseTimeChart.vue'
 import type { Heartbeat } from '@/shared/types'
+
+// Chart.js をモック
+vi.mock('chart.js', () => {
+  const mockChart = vi.fn().mockImplementation(() => ({
+    destroy: vi.fn(),
+    data: { datasets: [{ borderWidth: 3 }] },
+  }))
+  return {
+    Chart: Object.assign(mockChart, {
+      register: vi.fn(),
+    }),
+    LineController: {},
+    LineElement: {},
+    PointElement: {},
+    LinearScale: {},
+    TimeScale: {},
+    Tooltip: {},
+    Filler: {},
+  }
+})
+vi.mock('chartjs-adapter-date-fns', () => ({}))
 
 function makeHb(status: 0 | 1, ping_ms: number, time: number): Heartbeat {
   return { monitor_id: 1, status, ping_ms, message: '', time }
@@ -30,5 +53,31 @@ describe('buildChartData', () => {
 
   it('空配列は空を返す', () => {
     expect(buildChartData([])).toEqual([])
+  })
+})
+
+describe('ResponseTimeChart lineWidth prop', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('lineWidth prop を受け取ることができる', () => {
+    const wrapper = mount(ResponseTimeChart, {
+      props: { heartbeats: [], lineWidth: 5 },
+    })
+    expect(wrapper.props('lineWidth')).toBe(5)
+    wrapper.unmount()
+  })
+
+  it('lineWidth prop が未指定の場合は undefined になる', () => {
+    const wrapper = mount(ResponseTimeChart, {
+      props: { heartbeats: [] },
+    })
+    expect(wrapper.props('lineWidth')).toBeUndefined()
+    wrapper.unmount()
   })
 })
