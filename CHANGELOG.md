@@ -7,15 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.5.3] - 2026-07-02
+
+### Fixed
+
+- **PBI-33 フォーム入力にラベルを追加**: `AddMonitorModal.vue` / `SettingsPanel.vue` / `MaintenancePanel.vue` の全 `input` / `select` 要素に `<label for>` または `aria-label` を付与。placeholder のみに依存していたスクリーンリーダー操作性を修正。
+
 ## [0.5.2] - 2026-07-02
 
 ### Added
 
 - **PBI-31 プライバシーポリシー**: Chrome Web Store 公開に必要なプライバシーポリシー（`PRIVACY.md`）を追加。収集データ、保存場所、外部送信条件、データ削除方法を明記。
-
-### Fixed
-
-- **PBI-33 フォーム入力にラベルを追加**: `AddMonitorModal.vue` / `SettingsPanel.vue` / `MaintenancePanel.vue` の全 `input` / `select` 要素に `<label for>` または `aria-label` を付与。placeholder のみに依存していたスクリーンリーダー操作性を修正。
 
 ## [0.5.1] - 2026-07-02
 
@@ -128,3 +130,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.5.0]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.5.0
 [0.5.1]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.5.1
 [0.5.2]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.5.2
+[0.5.3]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.5.3
