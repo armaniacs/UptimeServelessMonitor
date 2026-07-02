@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { Monitor, Heartbeat, AppSettings, Maintenance } from '@/shared/types'
 import { mockHeartbeatsRecent } from '../helpers/mock-sqlite'
+import { createChromeMock } from '../helpers/chrome-mock'
 
 const monitors: Monitor[] = []
 const heartbeats: Heartbeat[] = []
@@ -104,7 +105,7 @@ function buildChromeMock() {
   onClickedListeners = []
   externalMessageListeners = []
 
-  return {
+  return createChromeMock({
     runtime: {
       id: 'test-extension-id',
       onInstalled: {
@@ -179,7 +180,7 @@ function buildChromeMock() {
       closeDocument: vi.fn(() => Promise.resolve()),
       Reason: { WORKERS: 'WORKERS' },
     },
-  }
+  })
 }
 
 describe('background/index service worker', () => {

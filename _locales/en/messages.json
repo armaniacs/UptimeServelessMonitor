@@ -161,5 +161,16 @@
 
   "status_title": { "message": "Status Page" },
   "status_loading": { "message": "Loading..." },
-  "status_noMonitors": { "message": "No monitors" }
+  "status_noMonitors": { "message": "No monitors" },
+  "status_operational": { "message": "All Systems Operational" },
+  "status_partialOutage": { "message": "Partial Outage" },
+  "status_majorOutage": { "message": "Major Outage" },
+  "status_up": { "message": "● UP" },
+  "status_down": { "message": "● DOWN" },
+  "status_uptime24h": { "message": "Uptime (24h)" },
+  "status_autoRefresh": { "message": "Auto-refresh every 30 seconds" },
+
+  "notification_downTitle": { "message": "🔴 $1 is down" },
+  "notification_downBody": { "message": "$1 has been down" },
+  "notification_recoveryTitle": { "message": "✅ $1 has recovered" }
 }

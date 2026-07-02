@@ -159,7 +159,18 @@
   "notification_recoveryTitle": { "message": "USM 回復通知" },
   "notification_recoveryBody": { "message": "$1 が回復しました" },
 
-  "status_title": { "message": "ステータスページ" },
+  "status_title": { "message": "Uptime Serverless Monitor" },
   "status_loading": { "message": "読み込み中..." },
-  "status_noMonitors": { "message": "監視対象がありません" }
+  "status_noMonitors": { "message": "監視対象がありません" },
+  "status_operational": { "message": "全システム正常稼働中" },
+  "status_partialOutage": { "message": "一部障害発生" },
+  "status_majorOutage": { "message": "大規模障害発生" },
+  "status_up": { "message": "● UP" },
+  "status_down": { "message": "● DOWN" },
+  "status_uptime24h": { "message": "稼働率 (24h)" },
+  "status_autoRefresh": { "message": "30秒ごとに自動更新" },
+
+  "notification_downTitle": { "message": "🔴 $1 がダウンしました" },
+  "notification_downBody": { "message": "$1 がダウンしています" },
+  "notification_recoveryTitle": { "message": "✅ $1 が復旧しました" }
 }

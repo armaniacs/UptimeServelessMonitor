@@ -57,6 +57,7 @@
 | 35 | [fix-ipv6-http-port-parsing](2026-07-02-35-fix-ipv6-http-port-parsing.md) | HTTP Port モニターの IPv6 アドレス host:port 解析修正 | 🔨 | ⭐ |
 | 36 | [fix-sqlite-concurrency-serialization](2026-07-02-36-fix-sqlite-concurrency-serialization.md) | SQLite Worker リクエストの直列化 | 🔨 | ⭐⭐ |
 | 37 | [fix-initdb-monitoring-cycle-race](2026-07-02-37-fix-initdb-monitoring-cycle-race.md) | initDb() 完了前の監視サイクル実行を防ぐ | 🔨 | ⭐⭐ |
+| 38 | [feat-i18n-status-notification](2026-07-03-38-feat-i18n-status-notification.md) | ステータスページと通知文言の i18n 化 | 🔨 | ⭐⭐ |
 
 **難易度: ⭐=小（〜半日）、⭐⭐=中（1日）、⭐⭐⭐=大（2日以上 or 不確実性あり）**
 
@@ -64,10 +65,10 @@
 
 ## 進捗サマリー
 
-- **完了**: 01〜10、12、14〜37 → **36件 / 37件**
+- **完了**: 01〜10、12、14〜38 → **37件 / 38件**
 - **実現不可・Close**: 11（SSL証明書） → **1件**
-- **実装中**: 32（i18n） → **1件**
-- **テスト数**: 358件 / 43ファイル（2026-07-02時点）
+- **未着手**: なし
+- **テスト数**: 358件 / 43ファイル（2026-07-03時点）
 
 ---
 

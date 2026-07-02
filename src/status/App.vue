@@ -5,6 +5,7 @@ import { getSettings } from '@/shared/settings'
 import { computeStats } from '@/dashboard/stats-logic'
 import { computeOverallStatus } from '@/shared/status-logic'
 import HeartbeatBar from '@/dashboard/components/HeartbeatBar.vue'
+import { t } from '@/shared/i18n'
 import type { Monitor, Heartbeat } from '@/shared/types'
 
 const monitors = ref<Monitor[]>([])
@@ -50,9 +51,9 @@ const overall = computed(() =>
 )
 
 const overallLabel = computed(() => ({
-  operational: 'All Systems Operational',
-  partial_outage: 'Partial Outage',
-  major_outage: 'Major Outage',
+  operational: t('status_operational'),
+  partial_outage: t('status_partialOutage'),
+  major_outage: t('status_majorOutage'),
 }[overall.value]))
 
 const overallColor = computed(() => ({
@@ -70,7 +71,7 @@ onMounted(() => {
 
 <template>
   <div class="min-h-screen bg-gray-950 text-white p-6">
-    <h1 class="text-2xl font-bold mb-6">Uptime Serverless Monitor</h1>
+    <h1 class="text-2xl font-bold mb-6">{{ t('status_title') }}</h1>
 
     <div :class="['rounded-xl px-6 py-4 mb-8 text-lg font-semibold', overallColor]">
       {{ overallLabel }}
@@ -89,17 +90,17 @@ onMounted(() => {
               ? 'text-green-400' : 'text-red-400'"
             class="text-sm font-semibold"
           >
-            {{ latestStatusMap.get(m.id!)?.status === 1 ? '● UP' : '● DOWN' }}
+            {{ latestStatusMap.get(m.id!)?.status === 1 ? t('status_up') : t('status_down') }}
           </span>
         </div>
         <HeartbeatBar :heartbeats="heartbeatsMap.get(m.id!) ?? []" />
         <div class="text-xs text-gray-500">
-          稼働率 (24h):
+          {{ t('status_uptime24h') }}:
           {{ statsMap.get(m.id!)?.uptime24h?.toFixed(2) ?? '--' }}%
         </div>
       </div>
     </div>
 
-    <p class="text-xs text-gray-600 mt-8 text-right">30秒ごとに自動更新</p>
+    <p class="text-xs text-gray-600 mt-8 text-right">{{ t('status_autoRefresh') }}</p>
   </div>
 </template>

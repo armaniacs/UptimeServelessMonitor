@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import StatusApp from '@/status/App.vue'
 import type { Monitor, Heartbeat, AppSettings } from '@/shared/types'
+import { createChromeMock } from '../helpers/chrome-mock'
 
 const monitors: Monitor[] = []
 const heartbeatsMap = new Map<number, Heartbeat[]>()
@@ -28,6 +29,7 @@ describe('Status App', () => {
     monitors.length = 0
     heartbeatsMap.clear()
     vi.useFakeTimers()
+    ;(globalThis as any).chrome = createChromeMock()
   })
 
   afterEach(() => {
@@ -43,7 +45,7 @@ describe('Status App', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('API')
-    expect(wrapper.text()).toContain('All Systems Operational')
+    expect(wrapper.text()).toContain('全システム正常稼働中')
   })
 
   it('モニターが DOWN の場合は Partial Outage を表示する', async () => {
@@ -57,7 +59,7 @@ describe('Status App', () => {
     const wrapper = mount(StatusApp)
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Partial Outage')
+    expect(wrapper.text()).toContain('一部障害発生')
     expect(wrapper.text()).toContain('DOWN')
   })
 
@@ -68,7 +70,7 @@ describe('Status App', () => {
     const wrapper = mount(StatusApp)
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Major Outage')
+    expect(wrapper.text()).toContain('大規模障害発生')
   })
 
   it('非アクティブなモニターは表示しない', async () => {

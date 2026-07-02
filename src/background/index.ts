@@ -248,7 +248,7 @@ async function notifyIfChanged(monitor: Monitor, newStatus: 0 | 1, settings: App
     chrome.notifications.create({
       type: 'basic',
       iconUrl: 'icons/icon48.png',
-      title: `✅ ${monitor.name} が復旧しました`,
+      title: chrome.i18n.getMessage('notification_recoveryTitle', monitor.name),
       message: monitor.url,
     })
     await chrome.storage.session.set({ [sessionKey]: null })
@@ -260,7 +260,7 @@ async function notifyIfChanged(monitor: Monitor, newStatus: 0 | 1, settings: App
     chrome.notifications.create({
       type: 'basic',
       iconUrl: 'icons/icon48.png',
-      title: `🔴 ${monitor.name} がダウンしています`,
+      title: chrome.i18n.getMessage('notification_downBody', monitor.name),
       message: monitor.url,
     })
     await chrome.storage.session.set({ [sessionKey]: Date.now() })
@@ -271,7 +271,7 @@ async function notifyIfChanged(monitor: Monitor, newStatus: 0 | 1, settings: App
     chrome.notifications.create({
       type: 'basic',
       iconUrl: 'icons/icon48.png',
-      title: `🔴 ${monitor.name} がダウンしました`,
+      title: chrome.i18n.getMessage('notification_downTitle', monitor.name),
       message: monitor.url,
     })
     await chrome.storage.session.set({ [sessionKey]: Date.now() })
