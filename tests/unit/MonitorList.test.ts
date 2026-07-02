@@ -73,7 +73,7 @@ describe('MonitorList', () => {
 
   it('モニターがある場合は MonitorCard をレンダリングする', async () => {
     monitors.push({ id: 1, name: 'API', type: 'http', url: 'https://api.com', hash_mode: 'path', interval_sec: 60, active: true })
-    monitors.push({ id: 2, name: 'DB', type: 'tcp', url: 'db.com:5432', hash_mode: 'path', interval_sec: 60, active: true })
+    monitors.push({ id: 2, name: 'DB', type: 'http-port', url: 'db.com:5432', hash_mode: 'path', interval_sec: 60, active: true })
 
     const wrapper = mount(MonitorList, { shallow: true })
     await flushPromises()

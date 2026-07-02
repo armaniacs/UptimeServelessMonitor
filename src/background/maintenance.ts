@@ -17,12 +17,32 @@ export function isInMaintenance(
   // recurring
   const d = new Date(now)
   const weekday = d.getDay()  // 0=日, 1=月, ...
-  if (!maintenance.weekdays?.includes(weekday)) return false
-
   const [startH, startM] = (maintenance.start_time ?? '00:00').split(':').map(Number)
   const startMinutes = startH * 60 + startM
   const nowMinutes = d.getHours() * 60 + d.getMinutes()
-  const endMinutes = startMinutes + (maintenance.duration_minutes ?? 0)
+  const duration = maintenance.duration_minutes ?? 0
+  const endMinutes = startMinutes + duration
 
-  return nowMinutes >= startMinutes && nowMinutes < endMinutes
+  // 同じ曜日のメンテナンス期間内かチェック
+  if (maintenance.weekdays?.includes(weekday)) {
+    if (endMinutes <= 1440) {
+      // 日付を跨がない場合
+      if (nowMinutes >= startMinutes && nowMinutes < endMinutes) return true
+    } else {
+      // 日付を跨ぐ場合（開始〜 midnight）
+      if (nowMinutes >= startMinutes) return true
+    }
+  }
+
+  // 日付を跨ぐメンテナンスの場合、前日の曜日もチェック
+  if (endMinutes > 1440) {
+    const prevDay = (weekday + 6) % 7  // 前日の曜日
+    if (maintenance.weekdays?.includes(prevDay)) {
+      // 前日開始のメンテナンスの途中（0:00〜終了時刻）かチェック
+      const overflowEndMinutes = endMinutes - 1440
+      if (nowMinutes < overflowEndMinutes) return true
+    }
+  }
+
+  return false
 }

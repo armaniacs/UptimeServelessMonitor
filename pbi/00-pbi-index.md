@@ -1,6 +1,6 @@
 # USM PBI インデックス
 
-最終更新: 2026-07-01（PBI は各リポジトリに配置）
+最終更新: 2026-07-02（PBI は各リポジトリに配置）
 
 ---
 
@@ -48,6 +48,15 @@
 | 26 | [feat-extended-retention](2026-06-28-26-feat-extended-retention.md) | heartbeats 拡張保持モード（1日/1週間段階集約・15ヶ月保持） | ✅ | ⭐⭐⭐ |
 | 27 | [feat-chart-line-width](2026-07-01-27-feat-chart-line-width.md) | グラフ線太さ設定（1px/3px/5px） | ✅ | ⭐ |
 | 28 | [feat-monitor-card-click-edit](2026-07-01-28-feat-monitor-card-click-edit.md) | モニターカード名前クリックで編集 | ✅ | ⭐ |
+| 29 | [fix-push-security-hardening](2026-07-02-29-fix-push-security-hardening.md) | Push heartbeat セキュリティ多層防御（レート制限・トークン照合強化） | ✅ | ⭐⭐ |
+| 30 | [fix-tcp-rename-http-port](2026-07-02-30-fix-tcp-rename-http-port.md) | TCP モニターを http-port にリネーム（実態に合わせた名称修正） | ✅ | ⭐ |
+| 31 | [feat-privacy-policy](2026-07-02-31-feat-privacy-policy.md) | プライバシーポリシー作成（Chrome Web Store 要件対応） | 🔨 | ⭐ |
+| 32 | [feat-i18n-support](2026-07-02-32-feat-i18n-support.md) | UI文字列の i18n 化 | 📋 | ⭐⭐⭐ |
+| 33 | [fix-form-accessibility-labels](2026-07-02-33-fix-form-accessibility-labels.md) | フォーム入力にラベルを追加（アクセシビリティ対応） | 📋 | ⭐ |
+| 34 | [feat-offscreen-recovery](2026-07-02-34-feat-offscreen-recovery.md) | Offscreen Document 回復機構（ping ハートビート + 強制再作成） | 📋 | ⭐⭐ |
+| 35 | [fix-ipv6-http-port-parsing](2026-07-02-35-fix-ipv6-http-port-parsing.md) | HTTP Port モニターの IPv6 アドレス host:port 解析修正 | 📋 | ⭐ |
+| 36 | [fix-sqlite-concurrency-serialization](2026-07-02-36-fix-sqlite-concurrency-serialization.md) | SQLite Worker リクエストの直列化 | 📋 | ⭐⭐ |
+| 37 | [fix-initdb-monitoring-cycle-race](2026-07-02-37-fix-initdb-monitoring-cycle-race.md) | initDb() 完了前の監視サイクル実行を防ぐ | 📋 | ⭐⭐ |
 
 **難易度: ⭐=小（〜半日）、⭐⭐=中（1日）、⭐⭐⭐=大（2日以上 or 不確実性あり）**
 
@@ -55,20 +64,33 @@
 
 ## 進捗サマリー
 
-- **完了**: 01〜10、12、14〜28 → **27件 / 28件**
+- **完了**: 01〜10、12、14〜31 → **30件 / 37件**
 - **実現不可・Close**: 11（SSL証明書） → **1件**
-- **未着手**: （なし）
-- **テスト数**: 314件 / 40ファイル（2026-07-01時点）
+- **未着手**: 32〜37 → **6件**
+- **テスト数**: 345件 / 42ファイル（2026-07-02時点）
 
 ---
 
 ## 残タスクの推奨実装順序
 
-### 次に着手（価値大・工数中）
-（現時点で該当なし）
+check-0_5_0 レビュー（`plans/2026-07-01-2145-review-check-0_5_0.md`）+ 深掘り調査（`plans/dig-findings.md`）により、未対応 High 指摘 6件を PBI-29〜34 として作成。PBI-29・30 完了。残り 4件が v1.0 リリース条件。優先順位は dig-findings.md の決定事項6に従う:
+
+1. ~~**PBI-29**: Push セキュリティ多層防御（リリースブロッカー、最優先）~~ ✅ 完了
+2. ~~**PBI-30**: TCP → http-port リネーム~~ ✅ 完了
+3. **PBI-31**: プライバシーポリシー
+4. **PBI-32**: i18n（方式決定が必要、着手前に vue-i18n vs chrome.i18n を確定）
+5. **PBI-33**: アクセシビリティ（フォームラベル）
+6. **PBI-34**: Offscreen Document 回復機構
+
+### PBI-30 実装時のレビューから追加された技術負債
+PBI-30 のコードレビューで判明した既存の技術負債を PBI-35〜37 として追加:
+
+- **PBI-35**: HTTP Port モニターの IPv6 アドレス解析修正（小）
+- **PBI-36**: SQLite Worker リクエストの直列化（中）
+- **PBI-37**: initDb() 完了前の監視サイクル実行を防ぐ（中）
 
 ### スパイク先行が必要
-（現時点で該当なし）
+PBI-32（i18n）は方式決定（vue-i18n vs chrome.i18n）をプロトタイプで検証してから着手すること。
 
 ---
 
@@ -78,7 +100,7 @@
 src/
 ├── background/
 │   ├── index.ts          # SW起動・alarm・message・runMonitoringCycle
-│   ├── monitor.ts        # checkHttp / checkDns / checkTcp / checkKeyword / checkJsonQuery / checkWebSocket
+│   ├── monitor.ts        # checkHttp / checkDns / checkHttpPort / checkKeyword / checkJsonQuery / checkWebSocket
 │   ├── retry.ts          # checkWithRetry（3回リトライ）
 │   ├── reporter.ts       # USHへの匿名レポート送信
 │   ├── badge.ts          # updateBadge（DOWN件数をアイコンに反映）
@@ -167,7 +189,7 @@ src/
 - **テストフレームワーク**: Vitest v3
 - **DBモック**: `@subframe7536/sqlite-wasm` + `useMemoryStorage`（in-memory SQLite）/ `fake-indexeddb`（移行テスト）
 - **fetchモック**: `vi.stubGlobal('fetch', ...)` をテスト内で使用
-- **現在のテスト数**: 272件（37ファイル）
+- **現在のテスト数**: 339件（42ファイル）
 - **実行コマンド**: `npm test`
 
 ---

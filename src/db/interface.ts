@@ -17,6 +17,7 @@ export interface DbInterface {
   // bulk operations
   monitorsImport(monitors: Omit<Monitor, 'id'>[]): Promise<{ count: number }>
   dbPurge(): Promise<void>
+  dbTcpRename(): Promise<number>
   dbMigrate(dexieData: DexieDump): Promise<{ monitors: number; heartbeats: number; maintenances: number }>
 
   // maintenances

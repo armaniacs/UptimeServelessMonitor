@@ -15,7 +15,7 @@ The monitoring engine runs in the Chrome Service Worker (`src/background/`).
 |---|---|
 | `http` | `fetch()` with cache-busting `_usm=<timestamp>` param; status 200–399 = UP |
 | `dns` | DNS-over-HTTPS (DoH) via configurable provider (default: Cloudflare); checks `Status === 0` in JSON response |
-| `tcp` | `fetch()` to `http://host:port` with HEAD method; any non-AbortError response = port open |
+| `http-port` | `fetch()` to `http://host:port` with HEAD method; any non-AbortError response = port open (true TCP is not possible in a browser extension) |
 | `keyword` | `fetch()` + body text search; supports `keyword_absent` to invert logic |
 | `json_query` | `fetch()` + JSON path resolution + exact string comparison of `expected_value` |
 | `websocket` | Native `WebSocket` connect; `onopen` = UP, `onerror` = DOWN |

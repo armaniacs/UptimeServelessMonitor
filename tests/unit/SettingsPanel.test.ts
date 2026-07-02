@@ -231,7 +231,7 @@ describe('SettingsPanel', () => {
     const text = await blobArg.text()
     const parsed = JSON.parse(text)
     expect(parsed).toHaveProperty('ush')
-    expect(parsed.ush).toEqual({ endpoint: 'https://ush.example.com', api_key: 'key-123' })
+    expect(parsed.ush).toEqual({ endpoint: 'https://ush.example.com' })
   })
 
   it('インポートボタンを押してJSONファイルを選択するとモニターがインポートされる', async () => {

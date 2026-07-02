@@ -9,7 +9,7 @@ USM は **Uptime Serverless** シリーズのクライアントです。サー�
 - **7 種類の監視タイプ** / 7 Monitor Types
   - HTTP / HTTPS ステータスコード監視
   - DNS / DoH 解決監視
-  - TCP ポート接続監視
+  - HTTP ポート接続監視（旧 TCP ポート）
   - WebSocket ハンドシェイク監視
   - キーワード有無監視 (Keyword)
   - JSON Query 監視
@@ -91,6 +91,10 @@ npm run test:watch  # ウォッチモードテスト
 
 - [UptimeServelessHub](https://github.com/yaar/UptimeServelessHub) — USM / USP からのレポートを集計する Hub サーバー
 - [UptimeServelessProbe](https://github.com/yaar/UptimeServelessProbe) — Go 製シングルバイナリ Probe daemon
+
+## プライバシーポリシー / Privacy Policy
+
+USM が収集・保存・送信するデータの詳細については [PRIVACY.md](./PRIVACY.md) を参照してください。
 
 ## ライセンス / License
 

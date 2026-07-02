@@ -53,7 +53,7 @@ describe('runMigrationIfNeeded', () => {
   })
 
   afterEach(() => {
-    vi.clearAllMocks()
+    vi.restoreAllMocks()
   })
 
   it('returns already-done if flag is set', async () => {
@@ -94,12 +94,25 @@ describe('runMigrationIfNeeded', () => {
     const dexie = new UsmDatabase()
     await dexie.monitors.add({ name: 'fail-test', type: 'http', url: 'https://y.com', hash_mode: 'path', interval_sec: 60, active: true })
 
-    // Override to simulate failure
-    ;(chrome as any).runtime.sendMessage = () =>
-      Promise.resolve({ ok: false, error: 'OPFS unavailable' })
+    vi.spyOn(chrome.runtime, 'sendMessage').mockResolvedValueOnce({ ok: false, error: 'OPFS unavailable' })
 
     const { runMigrationIfNeeded } = await import('@/db/migration')
     await expect(runMigrationIfNeeded()).rejects.toThrow('db.migrate failed')
     expect(storedFlags['migration_v1_done']).toBeUndefined()
+  })
+
+  it('renames legacy tcp type to http-port during migration', async () => {
+    const dexie = new UsmDatabase()
+    await dexie.monitors.add({ name: 'legacy-tcp', type: 'tcp' as any, url: 'example.com:8080', hash_mode: 'path', interval_sec: 60, active: true })
+
+    const { runMigrationIfNeeded } = await import('@/db/migration')
+    await runMigrationIfNeeded()
+
+    expect(sentMessages).toHaveLength(1)
+    const msg = sentMessages[0] as Record<string, unknown>
+    const request = msg.request as Record<string, unknown>
+    const dump = request.dexieData as { monitors: Array<{ name: string; type: string }> }
+    const legacyMonitor = dump.monitors.find(m => m.name === 'legacy-tcp')
+    expect(legacyMonitor?.type).toBe('http-port')
   })
 })

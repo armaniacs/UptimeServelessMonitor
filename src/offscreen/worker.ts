@@ -8,6 +8,7 @@
 import { initSQLite, isOpfsSupported } from '@subframe7536/sqlite-wasm'
 import { useOpfsStorage } from '@subframe7536/sqlite-wasm/opfs'
 import type { DbRequest, DbResponse, DexieDump } from './protocol'
+import { normalizeMonitorType } from '@/shared/types'
 import type { Monitor, Heartbeat, Maintenance, RetentionMode } from '@/shared/types'
 
 const DB_PATH = 'usm.sqlite'
@@ -17,6 +18,13 @@ const DAILY_MONTHS = 15
 const HOUR = 60 * 60 * 1000
 const DAY  = 24 * HOUR
 const WEEK = 7 * DAY
+
+// 共有カラム定義（DRY違反防止）
+const MONITOR_COLUMNS = [
+  'name', 'type', 'url', 'hash_mode', 'interval_sec', 'active',
+  'max_response_ms', 'keyword', 'keyword_absent', 'json_path',
+  'expected_value', 'tags', 'push_token',
+]
 
 type SQLiteDB = Awaited<ReturnType<typeof initSQLite>>
 type Row = Record<string, unknown>
@@ -61,6 +69,7 @@ async function getDb(): Promise<SQLiteDB> {
     )
   `)
   await _db.run(`CREATE INDEX IF NOT EXISTS idx_hb_monitor_time ON heartbeats (monitor_id, time)`)
+  await _db.run(`CREATE INDEX IF NOT EXISTS idx_hb_monitor_id ON heartbeats (monitor_id, id)`)
   await _db.run(`
     CREATE TABLE IF NOT EXISTS heartbeats_hourly (
       id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -136,7 +145,7 @@ function rowToMonitor(row: Row): Monitor {
   return {
     id: row.id as number,
     name: row.name as string,
-    type: row.type as Monitor['type'],
+    type: normalizeMonitorType(row.type as string),
     url: row.url as string,
     hash_mode: (row.hash_mode as Monitor['hash_mode']) ?? 'path',
     interval_sec: row.interval_sec as number,
@@ -232,10 +241,10 @@ export async function handle(req: DbRequest): Promise<DbResponse> {
 
       case 'monitors.add': {
         const m = req.payload
+        const columns = MONITOR_COLUMNS.join(',')
+        const placeholders = MONITOR_COLUMNS.map(() => '?').join(',')
         await db.run(
-          `INSERT INTO monitors
-            (name,type,url,hash_mode,interval_sec,active,max_response_ms,keyword,keyword_absent,json_path,expected_value,tags,push_token)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          `INSERT INTO monitors (${columns}) VALUES (${placeholders})`,
           monitorToValues(m as Monitor)
         )
         const rows = await db.run('SELECT last_insert_rowid() as id')
@@ -245,8 +254,8 @@ export async function handle(req: DbRequest): Promise<DbResponse> {
 
       case 'monitors.update': {
         const { id, payload } = req
-        const MONITOR_COLUMNS = new Set(['name','type','url','hash_mode','interval_sec','active','max_response_ms','keyword','keyword_absent','json_path','expected_value','tags','push_token'])
-        const entries = Object.entries(payload).filter(([k]) => k !== 'id' && MONITOR_COLUMNS.has(k))
+        const allowedColumns = new Set(MONITOR_COLUMNS)
+        const entries = Object.entries(payload).filter(([k]) => k !== 'id' && allowedColumns.has(k))
         if (entries.length === 0) return { ok: true, data: null }
         const fields = entries.map(([k]) => `${k} = ?`).join(', ')
         const values: (string | number | null)[] = entries.map(([k, v]) => {
@@ -260,9 +269,11 @@ export async function handle(req: DbRequest): Promise<DbResponse> {
       }
 
       case 'monitors.delete': {
-        await db.run('DELETE FROM monitors WHERE id = ?', [req.id])
-        await db.run('DELETE FROM heartbeats WHERE monitor_id = ?', [req.id])
-        return { ok: true, data: null }
+        return withTransaction(db, async () => {
+          await db.run('DELETE FROM monitors WHERE id = ?', [req.id])
+          await db.run('DELETE FROM heartbeats WHERE monitor_id = ?', [req.id])
+          return { ok: true, data: null }
+        })
       }
 
       case 'heartbeats.add': {
@@ -321,6 +332,18 @@ export async function handle(req: DbRequest): Promise<DbResponse> {
         const rows = await db.run(
           'SELECT * FROM heartbeats WHERE monitor_id = ? ORDER BY time DESC LIMIT ?',
           [req.monitor_id, req.limit]
+        )
+        return { ok: true, data: (rows ?? []).map(rowToHeartbeat) }
+      }
+
+      case 'heartbeats.latestAll': {
+        const rows = await db.run(
+          `SELECT h.* FROM heartbeats h
+           INNER JOIN (
+             SELECT monitor_id, MAX(id) as max_id
+             FROM heartbeats
+             GROUP BY monitor_id
+           ) latest ON h.id = latest.max_id`
         )
         return { ok: true, data: (rows ?? []).map(rowToHeartbeat) }
       }
@@ -422,13 +445,8 @@ export async function handle(req: DbRequest): Promise<DbResponse> {
 
       case 'monitors.import': {
         return withTransaction(db, async () => {
-          const columns = [
-            'name', 'type', 'url', 'hash_mode', 'interval_sec', 'active',
-            'max_response_ms', 'keyword', 'keyword_absent', 'json_path',
-            'expected_value', 'tags', 'push_token',
-          ]
           const rows = (req.monitors as Monitor[]).map(m => monitorToValues(m))
-          await batchInsert(db, 'monitors', columns, rows, 100)
+          await batchInsert(db, 'monitors', MONITOR_COLUMNS, rows, 100)
           return { ok: true, data: { count: rows.length } }
         })
       }
@@ -448,6 +466,15 @@ export async function handle(req: DbRequest): Promise<DbResponse> {
         })
       }
 
+      case 'db.tcpRename': {
+        return withTransaction(db, async () => {
+          await db.run("UPDATE monitors SET type='http-port' WHERE type='tcp'")
+          const rows = await db.run('SELECT changes() as count')
+          const count = (rows?.[0]?.count as number | undefined) ?? 0
+          return { ok: true, data: count }
+        })
+      }
+
       case 'db.migrate': {
         const dump = req.dexieData as DexieDump
         return withTransaction(db, async () => {
@@ -458,13 +485,9 @@ export async function handle(req: DbRequest): Promise<DbResponse> {
             await db.run('DELETE FROM sqlite_sequence WHERE name IN ("monitors","heartbeats","maintenances")')
           } catch { /* sqlite_sequence may not exist yet */ }
 
-          const monitorColumns = [
-            'id', 'name', 'type', 'url', 'hash_mode', 'interval_sec', 'active',
-            'max_response_ms', 'keyword', 'keyword_absent', 'json_path',
-            'expected_value', 'tags', 'push_token',
-          ]
+          const monitorColumnsWithId = ['id', ...MONITOR_COLUMNS]
           const monitorRows = dump.monitors.map(m => [m.id ?? null, ...monitorToValues(m)])
-          await batchInsert(db, 'monitors', monitorColumns, monitorRows, 100)
+          await batchInsert(db, 'monitors', monitorColumnsWithId, monitorRows, 100)
 
           const heartbeatRows = dump.heartbeats.map(h => [
             h.id ?? null, h.monitor_id, h.status, h.ping_ms, h.message, h.time,

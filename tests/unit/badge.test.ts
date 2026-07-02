@@ -10,6 +10,17 @@ vi.mock('@/db/sqlite-client', () => ({
     monitorsGetAll: () => Promise.resolve(monitors),
     heartbeatsRecent: (monitorId: number, _limit: number) =>
       Promise.resolve(mockHeartbeatsRecent(heartbeats, monitorId, 1)),
+    heartbeatsLatestAll: () => {
+      // Match production: latest heartbeat is the one with the highest id.
+      const latest = new Map<number, Heartbeat>()
+      for (const h of heartbeats) {
+        const existing = latest.get(h.monitor_id)
+        if (!existing || (h.id ?? 0) > (existing.id ?? 0)) {
+          latest.set(h.monitor_id, h)
+        }
+      }
+      return Promise.resolve(Array.from(latest.values()))
+    },
   },
 }))
 

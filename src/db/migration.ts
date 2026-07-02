@@ -12,6 +12,7 @@
 
 import { UsmDatabase } from './schema'
 import { sqliteClient } from './sqlite-client'
+import { normalizeMonitorType } from '@/shared/types'
 import type { DexieDump } from '@/offscreen/protocol'
 
 const MIGRATION_FLAG = 'migration_v1_done'
@@ -27,11 +28,13 @@ async function setMigrationDone(): Promise<void> {
 
 async function readDexie(): Promise<DexieDump> {
   const dexie = new UsmDatabase()
-  const [monitors, heartbeats, maintenances] = await Promise.all([
+  const [rawMonitors, heartbeats, maintenances] = await Promise.all([
     dexie.monitors.toArray(),
     dexie.heartbeats.toArray(),
     dexie.maintenances.toArray(),
   ])
+  // Legacy monitor type 'tcp' was renamed to 'http-port' (PBI-30).
+  const monitors = rawMonitors.map(m => ({ ...m, type: normalizeMonitorType(m.type) }))
   return { monitors, heartbeats, maintenances }
 }
 

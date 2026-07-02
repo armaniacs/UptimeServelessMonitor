@@ -61,4 +61,13 @@ describe('sendReport', () => {
     vi.mocked(fetch).mockRejectedValueOnce(new Error('network error'))
     await expect(sendReport(ushConfig, monitor, heartbeat, 'usm')).resolves.not.toThrow()
   })
+
+  it('HTTPエラーレスポンス(500)をチェックしていない（既知の課題）', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response('Internal Server Error', { status: 500 })
+    )
+    // 現状の実装は response.ok をチェックせず、catch もしないので
+    // HTTP エラーをサイレントに無視する
+    await expect(sendReport(ushConfig, monitor, heartbeat, 'usm')).resolves.not.toThrow()
+  })
 })

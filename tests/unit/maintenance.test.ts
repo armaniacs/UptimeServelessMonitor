@@ -39,6 +39,24 @@ describe('isInMaintenance', () => {
     expect(isInMaintenance(recurring, 1, now)).toBe(false)
   })
 
+  it('日付を跨ぐメンテナンス (23:00 + 120分, 0:30) は期間内（既知のバグ: 復旧が必要）', () => {
+    // 土曜(6) 23:00 開始、120分（=01:00終了）の翌日日曜(0) 0:30
+    // 現在の実装は endMinutes=1500 > 1440 を考慮せず、日付跨ぎで false を返す
+    const m: Maintenance = {
+      title: '夜間メンテ',
+      monitor_ids: [],
+      type: 'recurring',
+      weekdays: [6],
+      start_time: '23:00',
+      duration_minutes: 120,
+    }
+    // 2026-06-28 (日曜=weekday 0) 00:30 — 土曜の23:00開始メンテナンス中
+    const now = new Date('2026-06-28T00:30:00+09:00').getTime()
+    // 本来は true であるべき (endMinutes=1500 → nowMinutes=30 のため)
+    // BUG: 日付跨ぎのメンテナンスは現在の実装で検出できず、常に false になる
+    expect(isInMaintenance(m, 1, now)).toBe(true)
+  })
+
   it('monitor_ids 指定あり: 対象モニター → true', () => {
     const m: Maintenance = { ...recurring, monitor_ids: [42] }
     const now = new Date('2026-06-28T03:00:00+09:00').getTime()

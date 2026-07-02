@@ -9,6 +9,7 @@ export type DbRequest =
   | { type: 'heartbeats.add'; payload: Omit<Heartbeat, 'id'> }
   | { type: 'heartbeats.query'; monitor_id: number; since: number; mode: RetentionMode }
   | { type: 'heartbeats.recent'; monitor_id: number; limit: number }
+  | { type: 'heartbeats.latestAll' }
   | { type: 'heartbeats.rollup'; now: number; mode: RetentionMode }
   | { type: 'maintenances.getAll' }
   | { type: 'maintenances.add'; payload: Omit<Maintenance, 'id'> }
@@ -16,6 +17,7 @@ export type DbRequest =
   | { type: 'maintenances.delete'; id: number }
   | { type: 'db.migrate'; dexieData: DexieDump }
   | { type: 'db.purge' }
+  | { type: 'db.tcpRename' }
   | { type: 'db.ping' }
 
 export type DbResponse<T = unknown> =

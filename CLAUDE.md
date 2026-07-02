@@ -19,7 +19,7 @@ npm test           # run tests (Vitest)
 ```
 
 - **`@` alias** resolves to `src/`
-- **Monitor types**: `http`, `dns`, `tcp`, `keyword`, `json_query`, `websocket`, `push`
+- **Monitor types**: `http`, `dns`, `http-port`, `keyword`, `json_query`, `websocket`, `push`
 - **DB**: SQLite (OPFS via `@subframe7536/sqlite-wasm`) — tables: `monitors`, `heartbeats`, `maintenances` + rollup tables. Dexie は移行ソースのみ。
 - **Settings**: `chrome.storage.local` key `"settings"` (not in IndexedDB)
 - **Session state**: `chrome.storage.session` — `lastRunAt`, `lastNotifiedAt_<id>`

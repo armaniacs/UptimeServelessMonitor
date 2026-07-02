@@ -174,11 +174,14 @@ export const sqliteClient: DbInterface = {
     send<Heartbeat[]>({ type: 'heartbeats.query', monitor_id, since, mode }),
   heartbeatsRecent: (monitor_id, limit) =>
     send<Heartbeat[]>({ type: 'heartbeats.recent', monitor_id, limit }),
+  heartbeatsLatestAll: () =>
+    send<Heartbeat[]>({ type: 'heartbeats.latestAll' }),
   heartbeatsRollup: (now, mode) =>
     send<void>({ type: 'heartbeats.rollup', now, mode }),
   monitorsImport: (monitors: Omit<Monitor, 'id'>[]) =>
     send<{ count: number }>({ type: 'monitors.import', monitors }),
   dbPurge: () => send<void>({ type: 'db.purge' }),
+  dbTcpRename: () => send<number>({ type: 'db.tcpRename' }),
   dbMigrate: (dexieData) =>
     send<{ monitors: number; heartbeats: number; maintenances: number }>(
       { type: 'db.migrate', dexieData }

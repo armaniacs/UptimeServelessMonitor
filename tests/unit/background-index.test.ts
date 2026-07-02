@@ -33,6 +33,7 @@ vi.mock('@/db/sqlite-client', () => ({
       Promise.resolve(mockHeartbeatsRecent(heartbeats, monitorId, limit)),
     maintenancesGetAll: () => Promise.resolve([...maintenances]),
     heartbeatsRollup: () => Promise.resolve(),
+    dbTcpRename: () => Promise.resolve(0),
   },
   resetOffscreenReady: () => {},
   ensureOffscreen: () => Promise.resolve(),
@@ -46,7 +47,7 @@ vi.mock('@/db/migration', () => ({
 vi.mock('@/background/monitor', () => ({
   checkHttp: vi.fn(() => Promise.resolve({ status: 1, ping_ms: 100, message: '200' })),
   checkDns: vi.fn(() => Promise.resolve({ status: 1, ping_ms: 50, message: 'resolved' })),
-  checkTcp: vi.fn(() => Promise.resolve({ status: 1, ping_ms: 20, message: 'port open' })),
+  checkHttpPort: vi.fn(() => Promise.resolve({ status: 1, ping_ms: 20, message: 'port open' })),
   checkKeyword: vi.fn(() => Promise.resolve({ status: 1, ping_ms: 100, message: 'keyword found' })),
   checkJsonQuery: vi.fn(() => Promise.resolve({ status: 1, ping_ms: 100, message: 'ok' })),
   checkWebSocket: vi.fn(() => Promise.resolve({ status: 1, ping_ms: 30, message: 'connected' })),
@@ -243,14 +244,32 @@ describe('background/index service worker', () => {
     expect(heartbeats[0].message).toBe('DoH disabled')
   })
 
-  it('TCP モニターは host:port を分割してチェックする', async () => {
-    const { checkTcp } = await import('@/background/monitor')
-    monitors.push({ id: 1, name: 'T', type: 'tcp', url: 'example.com:8080', hash_mode: 'path', interval_sec: 60, active: true })
+  it('HTTP Port モニターは host:port を分割してチェックする', async () => {
+    const { checkHttpPort } = await import('@/background/monitor')
+    monitors.push({ id: 1, name: 'T', type: 'http-port', url: 'example.com:8080', hash_mode: 'path', interval_sec: 60, active: true })
 
     await triggerAlarm()
 
 
-    expect(checkTcp).toHaveBeenCalledWith('example.com', 8080, 10_000)
+    expect(checkHttpPort).toHaveBeenCalledWith('example.com', 8080, 10_000)
+  })
+
+  it('HTTP Port モニターは IPv6 アドレスを解析する', async () => {
+    const { checkHttpPort } = await import('@/background/monitor')
+    monitors.push({ id: 1, name: 'T', type: 'http-port', url: '[::1]:8080', hash_mode: 'path', interval_sec: 60, active: true })
+
+    await triggerAlarm()
+
+    expect(checkHttpPort).toHaveBeenCalledWith('::1', 8080, 10_000)
+  })
+
+  it('レガシー tcp タイプも http-port としてチェックする', async () => {
+    const { checkHttpPort } = await import('@/background/monitor')
+    monitors.push({ id: 1, name: 'T', type: 'tcp', url: 'example.com:8080', hash_mode: 'path', interval_sec: 60, active: true })
+
+    await triggerAlarm()
+
+    expect(checkHttpPort).toHaveBeenCalledWith('example.com', 8080, 10_000)
   })
 
   it('レスポンスタイム超過で status=0 に反転する', async () => {
@@ -478,14 +497,29 @@ describe('background/index service worker', () => {
   it('外部メッセージから Push heartbeat を処理する', async () => {
     const { handlePushHeartbeat } = await import('@/background/push')
     const sendResponse = vi.fn()
+    const token = '550e8400-e29b-41d4-a716-446655440000'
 
     for (const listener of externalMessageListeners) {
-      const result = listener({ type: 'push', token: 'ext-token' }, {}, sendResponse)
+      const result = listener({ type: 'push', token }, {}, sendResponse)
       expect(result).toBe(true)
     }
     await new Promise(resolve => setTimeout(resolve, 10))
 
-    expect(handlePushHeartbeat).toHaveBeenCalledWith('ext-token')
+    expect(handlePushHeartbeat).toHaveBeenCalledWith(token)
+    expect(sendResponse).toHaveBeenCalledWith({ ok: true })
+  })
+
+  it('無効な形式の Push トークンでも { ok: true } を返す', async () => {
+    const { handlePushHeartbeat } = await import('@/background/push')
+    const sendResponse = vi.fn()
+
+    for (const listener of externalMessageListeners) {
+      const result = listener({ type: 'push', token: 'not-a-uuid' }, {}, sendResponse)
+      expect(result).toBe(true)
+    }
+    await new Promise(resolve => setTimeout(resolve, 10))
+
+    expect(handlePushHeartbeat).not.toHaveBeenCalled()
     expect(sendResponse).toHaveBeenCalledWith({ ok: true })
   })
 })

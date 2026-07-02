@@ -10,9 +10,13 @@ export async function updateBadge(): Promise<void> {
     return
   }
 
+  // 全モニターの最新ハートビートを一括取得（N+1 クエリを解消）
+  const latestHeartbeats = await db.heartbeatsLatestAll()
+  const latestByMonitor = new Map(latestHeartbeats.map(h => [h.monitor_id, h]))
+
   let downCount = 0
   for (const monitor of active) {
-    const [latest] = await db.heartbeatsRecent(monitor.id!, 1)
+    const latest = latestByMonitor.get(monitor.id!)
     if (latest && latest.status === 0) downCount++
   }
 

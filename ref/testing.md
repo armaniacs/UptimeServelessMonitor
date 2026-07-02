@@ -24,7 +24,7 @@ tests/
     ├── import.test.ts          # import validation
     ├── keyword-json.test.ts    # checkKeyword, checkJsonQuery
     ├── maintenance.test.ts     # isInMaintenance
-    ├── monitor.test.ts         # checkHttp, checkTcp, checkWebSocket
+    ├── monitor.test.ts         # checkHttp, checkWebSocket
     ├── notification.test.ts    # isRecovery, shouldNotify
     ├── push.test.ts            # handlePushHeartbeat, checkPushTimeout
     ├── reporter.test.ts        # sendReport / USH payload
@@ -32,7 +32,7 @@ tests/
     ├── retry.test.ts           # checkWithRetry
     ├── status-logic.test.ts    # status derivation
     ├── tag-filter.test.ts      # tag filtering
-    ├── tcp.test.ts             # checkTcp
+    ├── http-port.test.ts       # checkHttpPort
     └── websocket.test.ts       # checkWebSocket
 ```
 

@@ -1,11 +1,34 @@
 import { sqliteClient as db } from '@/db/sqlite-client'
 import { updateBadge } from './badge'
+import { recordAndCheckRateLimit } from './rate-limiter'
+import { timingSafeEqual } from '@/shared/timing-safe'
+import { isValidPushToken } from '@/shared/types'
 import type { Monitor, AppSettings } from '@/shared/types'
 
 export async function handlePushHeartbeat(token: string): Promise<void> {
+  if (!isValidPushToken(token)) {
+    console.warn('[USM] invalid push token format')
+    return
+  }
+
+  if (await recordAndCheckRateLimit(token)) {
+    console.warn('[USM] push heartbeat rate limited')
+    return
+  }
+
   const monitors = await db.monitorsGetAll()
-  const monitor = monitors.find(m => m.type === 'push' && m.push_token === token && m.active)
-  if (!monitor) return
+  const monitor = monitors.find(m =>
+    m.type === 'push' &&
+    m.active &&
+    m.id != null &&
+    m.push_token &&
+    timingSafeEqual(m.push_token, token)
+  )
+
+  if (!monitor) {
+    console.warn('[USM] invalid push token')
+    return
+  }
 
   await db.heartbeatsAdd({
     monitor_id: monitor.id!,

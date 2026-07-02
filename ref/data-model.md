@@ -16,7 +16,7 @@ Indexed on: `++id`, `name`, `type`, `active`
 interface Monitor {
   id?: number
   name: string
-  type: MonitorType       // 'http' | 'dns' | 'tcp' | 'keyword' | 'json_query' | 'websocket' | 'push'
+  type: MonitorType       // 'http' | 'dns' | 'http-port' | 'keyword' | 'json_query' | 'websocket' | 'push'
   url: string
   hash_mode: HashMode     // 'path' | 'fqdn' | 'domain'
   interval_sec: number
@@ -105,6 +105,12 @@ interface AppSettings {
 | 1 | Initial: `monitors`, `heartbeats` |
 | 2 | Non-indexed `tags` field added to monitors (no schema change needed) |
 | 3 | Added `maintenances` table |
+
+## Data Migrations
+
+| PBI | Change |
+|---|---|
+| PBI-30 | Monitor type `'tcp'` renamed to `'http-port'`. Existing rows are updated via `db.tcpRename` at startup; Dexie→SQLite migration and USP import also normalize legacy values. |
 
 ## Data Retention (PBI-25)
 

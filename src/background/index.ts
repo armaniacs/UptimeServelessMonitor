@@ -1,9 +1,10 @@
 import { sqliteClient as db, resetOffscreenReady, ensureOffscreen } from '@/db/sqlite-client'
 import { runMigrationIfNeeded } from '@/db/migration'
-import { checkHttp, checkDns, checkTcp, checkKeyword, checkJsonQuery, checkWebSocket } from './monitor'
+import { checkHttp, checkDns, checkHttpPort, checkKeyword, checkJsonQuery, checkWebSocket } from './monitor'
 import { checkWithRetry } from './retry'
 import { sendReport } from './reporter'
 import { updateBadge } from './badge'
+import { isValidPushToken } from '@/shared/types'
 import { isRecovery, shouldNotify } from './notification'
 import { isInMaintenance } from './maintenance'
 import { handlePushHeartbeat, checkPushTimeout } from './push'
@@ -68,12 +69,17 @@ chrome.runtime.onConnect.addListener((port) => {
 
 // 外部ページからのPush受信（Dead Man's Switch）
 chrome.runtime.onMessageExternal.addListener((msg, _sender, sendResponse) => {
-  if (msg?.type === 'push' && typeof msg.token === 'string') {
+  if (msg?.type === 'push' && typeof msg.token === 'string' && isValidPushToken(msg.token)) {
     void handlePushHeartbeat(msg.token).then(() => {
       sendResponse({ ok: true })
     })
-    return true
+  } else {
+    // Always respond so the caller cannot distinguish invalid-format / rate-limited
+    // / invalid-token states by the presence of a response.
+    sendResponse({ ok: true })
   }
+  // Keep the message channel open until the async handler finishes.
+  return true
 })
 
 async function initDb(): Promise<void> {
@@ -88,6 +94,28 @@ async function initDb(): Promise<void> {
     console.warn('[USM] migration failed, continuing', err)
     resetOffscreenReady()
   }
+
+  try {
+    await renameTcpToHttpPortIfNeeded()
+  } catch (err) {
+    console.warn('[USM] tcp rename failed, continuing', err)
+  }
+}
+
+const TCP_RENAME_FLAG = 'migration_tcp_rename_done'
+
+/**
+ * One-time data migration: renames legacy monitor type 'tcp' to 'http-port'.
+ * This guard exists for users upgrading from versions before PBI-30 and can be
+ * removed once all active installations have passed this point.
+ */
+async function renameTcpToHttpPortIfNeeded(): Promise<void> {
+  const stored = await chrome.storage.local.get(TCP_RENAME_FLAG) as Record<string, boolean>
+  if (stored[TCP_RENAME_FLAG]) return
+
+  const count = await db.dbTcpRename()
+  console.log('[USM] renamed tcp → http-port:', count)
+  await chrome.storage.local.set({ [TCP_RENAME_FLAG]: true })
 }
 
 async function runIfCooledDown(): Promise<void> {
@@ -106,6 +134,24 @@ async function runMonitoringCycle(): Promise<void> {
   await updateBadge()
 }
 
+function parseHostPort(url: string): { host: string; port: number } {
+  // IPv6 bracket notation: [::1]:8080 or [2001:db8::1]
+  const ipv6Match = url.match(/^\[(.+)\]:(\d+)$/)
+  if (ipv6Match) {
+    return { host: ipv6Match[1], port: parseInt(ipv6Match[2], 10) }
+  }
+  const ipv6NoPort = url.match(/^\[(.+)\]$/)
+  if (ipv6NoPort) {
+    return { host: ipv6NoPort[1], port: 80 }
+  }
+  // IPv4 or hostname with optional port
+  const basicMatch = url.match(/^(.+):(\d+)$/)
+  if (basicMatch) {
+    return { host: basicMatch[1], port: parseInt(basicMatch[2], 10) }
+  }
+  return { host: url, port: 80 }
+}
+
 async function runMonitor(monitor: Monitor, settings: AppSettings): Promise<void> {
   const now = Date.now()
 
@@ -121,10 +167,11 @@ async function runMonitor(monitor: Monitor, settings: AppSettings): Promise<void
       return
     }
     checker = () => checkDns(monitor.url, settings.doh_provider, 5_000)
-  } else if (monitor.type === 'tcp') {
-    const [host, portStr] = monitor.url.split(':')
-    const port = parseInt(portStr ?? '80', 10)
-    checker = () => checkTcp(host, port, 10_000)
+  } else if (monitor.type === 'http-port' || monitor.type === 'tcp') {
+    // 'tcp' is the legacy name for 'http-port' (PBI-30). Keep this fallback
+    // until all active installations have run the db.tcpRename migration.
+    const { host, port } = parseHostPort(monitor.url)
+    checker = () => checkHttpPort(host, port, 10_000)
   } else if (monitor.type === 'keyword') {
     checker = () => checkKeyword(monitor.url, monitor.keyword ?? '', monitor.keyword_absent ?? false, 10_000)
   } else if (monitor.type === 'json_query') {

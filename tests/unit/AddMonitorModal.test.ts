@@ -156,8 +156,8 @@ describe('AddMonitorModal', () => {
     expect(wrapper.text()).toContain('HTTPステータスコードで死活監視')
     await findBtn(wrapper, 'DNS').trigger('click')
     expect(wrapper.text()).toContain('DNSレコードの解決可否を確認')
-    await findBtn(wrapper, 'TCP').trigger('click')
-    expect(wrapper.text()).toContain('TCPポートへの接続可否を確認')
+    await findBtn(wrapper, 'HTTP-PORT').trigger('click')
+    expect(wrapper.text()).toContain('HTTPポートへの疎通確認（HTTP以外のTCPポートは非対応）')
   })
 
   it('push タイプに切り替えると URL 入力欄が非表示になる', async () => {
@@ -192,7 +192,7 @@ describe('AddMonitorModal', () => {
     expect(wrapper.find('input[placeholder*="https://"]').exists()).toBe(true)
     await findBtn(wrapper, 'DNS').trigger('click')
     expect(wrapper.find('input[placeholder="example.com"]').exists()).toBe(true)
-    await findBtn(wrapper, 'TCP').trigger('click')
+    await findBtn(wrapper, 'HTTP-PORT').trigger('click')
     expect(wrapper.find('input[placeholder="example.com:5432"]').exists()).toBe(true)
     await findBtn(wrapper, 'WEBSOCKET').trigger('click')
     expect(wrapper.find('input[placeholder*="wss://"]').exists()).toBe(true)

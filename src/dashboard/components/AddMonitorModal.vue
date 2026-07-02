@@ -32,7 +32,7 @@ const error = ref('')
 const placeholder = computed(() => {
   if (type.value === 'push') return ''
   if (type.value === 'dns') return 'example.com'
-  if (type.value === 'tcp') return 'example.com:5432'
+  if (type.value === 'http-port') return 'example.com:5432'
   if (type.value === 'websocket') return 'wss://example.com/ws'
   return 'https://example.com'
 })
@@ -52,7 +52,7 @@ function removeTag(tag: string) {
 const typeDesc: Record<string, string> = {
   http: 'HTTPステータスコードで死活監視',
   dns: 'DNSレコードの解決可否を確認',
-  tcp: 'TCPポートへの接続可否を確認',
+  'http-port': 'HTTPポートへの疎通確認（HTTP以外のTCPポートは非対応）',
   websocket: 'WebSocketハンドシェイクの成否を確認',
   keyword: 'レスポンスボディのキーワード有無を確認',
   json_query: 'JSONレスポンスのパス値を検証',
@@ -118,7 +118,7 @@ function submit() {
 
         <div class="flex gap-2 flex-wrap">
           <button
-            v-for="t in (['http', 'dns', 'tcp', 'websocket', 'keyword', 'json_query', 'push'] as MonitorType[])"
+            v-for="t in (['http', 'dns', 'http-port', 'websocket', 'keyword', 'json_query', 'push'] as MonitorType[])"
             :key="t"
             class="flex-1 py-2 rounded-lg text-sm font-medium transition"
             :class="type === t ? 'bg-green-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white'"

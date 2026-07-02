@@ -328,6 +328,52 @@ describe('offscreen worker handle', () => {
     expect(heartbeats).toHaveLength(1)
   })
 
+  it('db.tcpRename は type=tcp のモニターを http-port に変換する', async () => {
+    await ok<{ id: number }>(
+      await handle({
+        type: 'monitors.add',
+        payload: {
+          name: 'Legacy TCP',
+          type: 'tcp' as any,
+          url: 'example.com:8080',
+          hash_mode: 'path',
+          interval_sec: 60,
+          active: true,
+        },
+      })
+    )
+
+    const renamed = await ok<number>(await handle({ type: 'db.tcpRename' }))
+    expect(renamed).toBe(1)
+
+    const monitors = await ok<{ type: string }[]>(await handle({ type: 'monitors.getAll' }))
+    expect(monitors[0].type).toBe('http-port')
+
+    // 冪等: 2回目は 0 件
+    const renamed2 = await ok<number>(await handle({ type: 'db.tcpRename' }))
+    expect(renamed2).toBe(0)
+  })
+
+  it('rowToMonitor は残存する tcp タイプを読み出し時に http-port に正規化する', async () => {
+    // Insert a raw 'tcp' row bypassing the type-safe add handler.
+    await ok<{ id: number }>(
+      await handle({
+        type: 'monitors.add',
+        payload: {
+          name: 'Raw TCP',
+          type: 'tcp' as any,
+          url: 'example.com:8080',
+          hash_mode: 'path',
+          interval_sec: 60,
+          active: true,
+        },
+      })
+    )
+
+    const monitors = await ok<{ type: string }[]>(await handle({ type: 'monitors.getAll' }))
+    expect(monitors[0].type).toBe('http-port')
+  })
+
   it('未知のリクエストタイプはエラーを返す', async () => {
     const res = await handle({ type: 'unknown.type' } as unknown as DbRequest)
     expect(res.ok).toBe(false)

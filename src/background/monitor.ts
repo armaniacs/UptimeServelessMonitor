@@ -25,7 +25,13 @@ export async function checkHttp(url: string, timeoutMs: number): Promise<CheckRe
   }
 }
 
-export async function checkTcp(host: string, port: number, timeoutMs: number): Promise<CheckResult> {
+function formatHttpPortUrl(host: string, port: number): string {
+  // IPv6 addresses must be bracketed in URLs.
+  const bracketedHost = host.includes(':') ? `[${host}]` : host
+  return `http://${bracketedHost}:${port}`
+}
+
+export async function checkHttpPort(host: string, port: number, timeoutMs: number): Promise<CheckResult> {
   if (!host || port <= 0) {
     return { status: 0, ping_ms: 0, message: 'invalid address' }
   }
@@ -33,18 +39,16 @@ export async function checkTcp(host: string, port: number, timeoutMs: number): P
   try {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), timeoutMs)
-    await fetch(`http://${host}:${port}`, { method: 'HEAD', cache: 'no-store', signal: controller.signal })
+    await fetch(formatHttpPortUrl(host, port), { method: 'HEAD', cache: 'no-store', signal: controller.signal })
     clearTimeout(timer)
     return { status: 1, ping_ms: Math.round(performance.now() - start), message: 'port open' }
   } catch (err) {
     const ping_ms = Math.round(performance.now() - start)
     const message = err instanceof Error ? err.message : String(err)
-    // AbortError はタイムアウト、それ以外は接続失敗
-    if ((err as Error)?.name === 'AbortError') {
+    // AbortError means the request timed out; anything else is a connection failure.
+    if (err instanceof DOMException && err.name === 'AbortError') {
       return { status: 0, ping_ms, message: 'timeout' }
     }
-    // ECONNREFUSED等はfetchがTypeErrorで来るが、実際に接続試行できた=ポート存在確認不可
-    // fetchがネットワークレベルで失敗した場合のみ status=0
     return { status: 0, ping_ms, message }
   }
 }

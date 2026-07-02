@@ -7,6 +7,11 @@ const monitors: Monitor[] = [
   { id: 2, name: 'DNS', type: 'dns', url: 'api.example.com', hash_mode: 'fqdn', interval_sec: 60, active: true },
 ]
 
+const monitorsWithPush: Monitor[] = [
+  ...monitors,
+  { id: 3, name: 'PushJob', type: 'push', url: '', hash_mode: 'path', interval_sec: 300, active: true, push_token: 'uuid-push-token-abc' },
+]
+
 const ush: UshConfig = { endpoint: 'https://ush.example.com', api_key: 'key123' }
 
 describe('buildExportJson', () => {
@@ -20,9 +25,9 @@ describe('buildExportJson', () => {
     expect(json.monitors).toHaveLength(2)
   })
 
-  it('USH設定ありの場合ushキーが含まれる', () => {
+  it('USH設定ありの場合ushキーが含まれる（api_keyは除外）', () => {
     const json = buildExportJson(monitors, ush)
-    expect(json.ush).toEqual(ush)
+    expect(json.ush).toEqual({ endpoint: 'https://ush.example.com' })
   })
 
   it('USH設定なしの場合ushキーが省略される', () => {
@@ -36,5 +41,16 @@ describe('buildExportJson', () => {
     ]
     const json = buildExportJson(tagged)
     expect(json.monitors[0].tags).toEqual(['production', 'api'])
+  })
+
+  it('push_token がエクスポートに含まれない（セキュリティ保護）', () => {
+    const json = buildExportJson(monitorsWithPush)
+    expect(json.monitors[2]).not.toHaveProperty('push_token')
+  })
+
+  it('api_key がエクスポートに含まれない（セキュリティ保護）', () => {
+    const json = buildExportJson(monitors, ush)
+    expect(json.ush).not.toHaveProperty('api_key')
+    expect(json.ush).toEqual({ endpoint: 'https://ush.example.com' })
   })
 })

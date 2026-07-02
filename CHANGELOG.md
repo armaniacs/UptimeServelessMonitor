@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.5.2] - 2026-07-02
+
+### Added
+
+- **PBI-31 プライバシーポリシー**: Chrome Web Store 公開に必要なプライバシーポリシー（`PRIVACY.md`）を追加。収集データ、保存場所、外部送信条件、データ削除方法を明記。
+
+## [0.5.1] - 2026-07-02
+
+### Security
+
+- **PBI-29 Push heartbeat セキュリティ多層防御**: Push 型モニターのトークン漏洩時のリスクを軽減。
+  - 同一 Push トークンからの 60秒間に60回を超えるリクエストをレート制限。
+  - トークン照合を定数時間比較に変更し、timing attack によるトークン推測を困難に。
+  - 無効トークン・レート制限超過時も成功時と同じ `{ ok: true }` レスポンスを返し、トークン存在の判定を不可能に。
+
+### Fixed
+
+- **PBI-30 TCP モニターを http-port にリネーム**: モニタータイプ名を実態（HTTP fetch ベースのポート疎通確認）に合わせて `http-port` に変更。
+  - 内部関数名 `checkTcp` を `checkHttpPort` にリネーム。
+  - 既存の `type='tcp'` データは SQLite 起動時に `type='http-port'` に一括更新。
+  - Dexie→SQLite 移行、USP インポート時も `tcp` → `http-port` に変換。
+  - UI のタイプボタン・説明文を `http-port` に更新。
+  - ⚠️ 破壊的変更: 設定エクスポート時に `push_token` と USH の `api_key` が除外されるようになった。インポート後は手動で再入力が必要。
+
+---
+
 ## [0.5.0] - 2026-06-28
 
 ### Added
@@ -96,3 +122,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.3.0]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.3.0
 [0.4.0]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.4.0
 [0.5.0]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.5.0
+[0.5.1]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.5.1
+[0.5.2]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.5.2

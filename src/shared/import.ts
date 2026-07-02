@@ -1,3 +1,4 @@
+import { normalizeMonitorType } from './types'
 import type { Monitor, UshConfig } from './types'
 
 interface ImportData {
@@ -17,8 +18,10 @@ export function parseImportJson(json: string): ImportData {
   if (!('schema' in obj)) throw new Error('schema フィールドがありません')
   if (!('monitors' in obj) || !Array.isArray(obj['monitors'])) throw new Error('monitors フィールドが不正です')
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const monitors = (obj['monitors'] as Monitor[]).map(({ id: _id, ...rest }) => rest)
+  const monitors = (obj['monitors'] as Monitor[]).map(({ id: _id, ...rest }) => ({
+    ...rest,
+    type: normalizeMonitorType(rest.type),
+  }))
   const ush = obj['ush'] as UshConfig | undefined
 
   return { monitors, ush }
