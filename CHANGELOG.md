@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [0.6.0] - 2026-07-03
+## [0.6.1] - 2026-07-03
 
 ### Added
 
@@ -154,3 +154,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.5.2]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.5.2
 [0.5.3]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.5.3
 [0.5.4]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.5.4
+[0.6.1]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.6.1
