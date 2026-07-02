@@ -295,6 +295,24 @@ describe('background/index service worker', () => {
     expect(checkHttpPort).toHaveBeenCalledWith('::1', 8080, 10_000)
   })
 
+  it('HTTP Port モニターは ポート省略の IPv6 を解析する', async () => {
+    const { checkHttpPort } = await import('@/background/monitor')
+    monitors.push({ id: 1, name: 'T', type: 'http-port', url: '[2001:db8::1]', hash_mode: 'path', interval_sec: 60, active: true })
+
+    await triggerAlarm()
+
+    expect(checkHttpPort).toHaveBeenCalledWith('2001:db8::1', 80, 10_000)
+  })
+
+  it('HTTP Port モニターは IPv4 アドレスを解析する', async () => {
+    const { checkHttpPort } = await import('@/background/monitor')
+    monitors.push({ id: 1, name: 'T', type: 'http-port', url: '192.168.1.1:8080', hash_mode: 'path', interval_sec: 60, active: true })
+
+    await triggerAlarm()
+
+    expect(checkHttpPort).toHaveBeenCalledWith('192.168.1.1', 8080, 10_000)
+  })
+
   it('レガシー tcp タイプも http-port としてチェックする', async () => {
     const { checkHttpPort } = await import('@/background/monitor')
     monitors.push({ id: 1, name: 'T', type: 'tcp', url: 'example.com:8080', hash_mode: 'path', interval_sec: 60, active: true })

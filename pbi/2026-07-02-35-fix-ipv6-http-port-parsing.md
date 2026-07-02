@@ -28,11 +28,11 @@ HTTP Port モニターが IPv4・IPv6 の両方で正しく `host` と `port` �
 
 ## 受け入れ基準
 
-- [ ] `[::1]:8080` を URL に持つ http-port モニターが `checkHttpPort('::1', 8080, ...)` を呼ぶ
-- [ ] `[2001:db8::1]`（ポートなし）を URL に持つモニターが `checkHttpPort('2001:db8::1', 80, ...)` を呼ぶ
-- [ ] `192.168.1.1:8080` のような IPv4 は従来通り動作する
-- [ ] `example.com:8080` のようなホスト名も従来通り動作する
-- [ ] `fetch` に渡される URL は IPv6 の場合 `http://[host]:port` の形式になる
+- [x] `[::1]:8080` を URL に持つ http-port モニターが `checkHttpPort('::1', 8080, ...)` を呼ぶ
+- [x] `[2001:db8::1]`（ポートなし）を URL に持つモニターが `checkHttpPort('2001:db8::1', 80, ...)` を呼ぶ
+- [x] `192.168.1.1:8080` のような IPv4 は従来通り動作する
+- [x] `example.com:8080` のようなホスト名も従来通り動作する
+- [x] `fetch` に渡される URL は IPv6 の場合 `http://[host]:port` の形式になる
 
 ## 実装方針
 
@@ -68,7 +68,12 @@ Scenario: IPv4 アドレスの HTTP Port モニターは従来通り動作する
 
 ## Definition of Done
 
-- [ ] 全BDDシナリオが自動テストとして実装されパスする
-- [ ] 既存の http-port / IPv4 / ホスト名テストが引き続きパスする
-- [ ] コードレビュー完了
-- [ ] `pbi/00-pbi-index.md` 更新済み
+- [x] 全BDDシナリオが自動テストとして実装されパスする
+- [x] 既存の http-port / IPv4 / ホスト名テストが引き続きパスする
+- [x] コードレビュー完了
+- [x] `pbi/00-pbi-index.md` 更新済み
+
+## 実装メモ
+
+- ホスト・ポート解析ロジック（`src/background/index.ts` の `parseHostPort()`）と IPv6 URL 構築（`src/background/monitor.ts` の `formatHttpPortUrl()`）は PBI-30 対応時に既に追加済みだった。
+- 本 PBI では受け入れ基準を満たすテストケースを追加し、動作を検証した。

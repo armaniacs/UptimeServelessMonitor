@@ -34,6 +34,22 @@ describe('checkHttpPort', () => {
     expect(fetchMock).toHaveBeenCalledWith('http://[::1]:8080', expect.any(Object))
   })
 
+  it('ポート省略の IPv6 アドレスもブラケット付き URL で fetch する', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ status: 200 })
+    vi.stubGlobal('fetch', fetchMock)
+    const result = await checkHttpPort('2001:db8::1', 80, 5000)
+    expect(result.status).toBe(1)
+    expect(fetchMock).toHaveBeenCalledWith('http://[2001:db8::1]:80', expect.any(Object))
+  })
+
+  it('IPv4 アドレスは通常の URL で fetch する', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ status: 200 })
+    vi.stubGlobal('fetch', fetchMock)
+    const result = await checkHttpPort('192.168.1.1', 8080, 5000)
+    expect(result.status).toBe(1)
+    expect(fetchMock).toHaveBeenCalledWith('http://192.168.1.1:8080', expect.any(Object))
+  })
+
   it('AbortError のとき status=0 でメッセージが timeout になる', async () => {
     const abortError = new DOMException('The operation was aborted', 'AbortError')
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(abortError))
