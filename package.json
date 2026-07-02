@@ -1,6 +1,6 @@
 {
   "name": "uptime-serverless-monitor",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "private": true,
   "scripts": {
     "dev": "vite build --watch",

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Uptime Serverless Monitor",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "description": "Browser-based uptime monitoring using Service Worker",
   "minimum_chrome_version": "109",
   "permissions": [

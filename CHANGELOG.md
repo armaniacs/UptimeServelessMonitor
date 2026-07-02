@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.5.4] - 2026-07-02
+
+### Fixed
+
+- **PBI-35 HTTP Port モニターの IPv6 解析テスト追加**: `[::1]:8080` / `[2001:db8::1]` / `192.168.1.1:8080` などの IPv4/IPv6 アドレスとポートを正しく解析し、`fetch` に `http://[host]:port` 形式で渡すことを検証するテストを追加。解析ロジック自体は PBI-30 で実装済み。
+
 ## [0.5.3] - 2026-07-02
 
 ### Fixed
@@ -14,7 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **PBI-34 Offscreen Document 回復機構**: Worker クラッシュ後も監視が自動回復するよう、監視サイクル開始時の `db.ping` 生存確認と、タイムアウト時の `closeDocument()` / `createDocument()` 再作成を追加。
   - ping タイムアウト 5 秒、通常メッセージ送信タイムアウト 10 秒。
   - 最大 3 回まで回復を試行し、それでも復帰しない場合は監視サイクルをスキップして次回アラームを待つ。
-- **PBI-35 HTTP Port モニターの IPv6 解析テスト追加**: `[::1]:8080` / `[2001:db8::1]` / `192.168.1.1:8080` などの IPv4/IPv6 アドレスとポートを正しく解析し、`fetch` に `http://[host]:port` 形式で渡すことを検証するテストを追加。解析ロジック自体は PBI-30 で実装済み。
 - **PBI-33 フォーム入力にラベルを追加**: `AddMonitorModal.vue` / `SettingsPanel.vue` / `MaintenancePanel.vue` の全 `input` / `select` 要素に `<label for>` または `aria-label` を付与。placeholder のみに依存していたスクリーンリーダー操作性を修正。
 
 ## [0.5.2] - 2026-07-02
@@ -135,3 +140,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.5.1]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.5.1
 [0.5.2]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.5.2
 [0.5.3]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.5.3
+[0.5.4]: https://github.com/your-username/uptime-serverless-monitor/releases/tag/v0.5.4
