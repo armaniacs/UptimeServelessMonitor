@@ -110,16 +110,20 @@ function submit() {
       <h2 class="text-lg font-semibold text-white">{{ isEdit ? '監視を編集' : '監視を追加' }}</h2>
 
       <div class="space-y-3">
+        <label for="monitor-name" class="sr-only">モニター名</label>
         <input
+          id="monitor-name"
           v-model="name"
           placeholder="表示名"
           class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
         />
 
-        <div class="flex gap-2 flex-wrap">
+        <div class="flex gap-2 flex-wrap" role="radiogroup" aria-label="モニタータイプ">
           <button
             v-for="t in (['http', 'dns', 'http-port', 'websocket', 'keyword', 'json_query', 'push'] as MonitorType[])"
             :key="t"
+            role="radio"
+            :aria-checked="type === t"
             class="flex-1 py-2 rounded-lg text-sm font-medium transition"
             :class="type === t ? 'bg-green-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white'"
             @click="type = t"
@@ -130,7 +134,9 @@ function submit() {
 
         <p class="text-xs text-gray-500">{{ typeDesc[type] }}</p>
 
+        <label for="monitor-url" class="sr-only">URL</label>
         <input
+          id="monitor-url"
           v-if="type !== 'push'"
           v-model="url"
           :placeholder="placeholder"
@@ -156,7 +162,9 @@ function submit() {
 
         <!-- keyword 固有フィールド -->
         <template v-if="type === 'keyword'">
+          <label for="monitor-keyword" class="sr-only">検索キーワード</label>
           <input
+            id="monitor-keyword"
             v-model="keyword"
             placeholder="検索キーワード"
             class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
@@ -169,12 +177,16 @@ function submit() {
 
         <!-- json_query 固有フィールド -->
         <template v-if="type === 'json_query'">
+          <label for="monitor-json-path" class="sr-only">JSONパス</label>
           <input
+            id="monitor-json-path"
             v-model="jsonPath"
             placeholder="JSONパス（例: $.status）"
             class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
           />
+          <label for="monitor-expected-value" class="sr-only">期待値</label>
           <input
+            id="monitor-expected-value"
             v-model="expectedValue"
             placeholder="期待値（例: ok）"
             class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
@@ -182,7 +194,9 @@ function submit() {
         </template>
         <div class="space-y-2">
           <div class="flex gap-2">
+            <label for="monitor-tags" class="sr-only">タグ</label>
             <input
+              id="monitor-tags"
               v-model="tagInput"
               placeholder="タグ（Enter で追加）"
               class="flex-1 bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
@@ -206,8 +220,9 @@ function submit() {
         </div>
 
         <div class="flex gap-2 items-center">
-          <label class="text-sm text-gray-400 w-24">間隔 (秒)</label>
+          <label for="monitor-interval" class="text-sm text-gray-400 w-24">間隔 (秒)</label>
           <input
+            id="monitor-interval"
             v-model.number="interval"
             type="number"
             min="60"
@@ -216,8 +231,9 @@ function submit() {
           />
         </div>
         <div class="flex gap-2 items-center">
-          <label class="text-sm text-gray-400 w-24">ハッシュ粒度</label>
+          <label for="monitor-hash-mode" class="text-sm text-gray-400 w-24">ハッシュ粒度</label>
           <select
+            id="monitor-hash-mode"
             v-model="hashMode"
             class="flex-1 bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none"
           >
@@ -227,8 +243,9 @@ function submit() {
           </select>
         </div>
         <div class="flex gap-2 items-center">
-          <label class="text-sm text-gray-400 w-24">最大応答 (ms)</label>
+          <label for="monitor-max-response" class="text-sm text-gray-400 w-24">最大応答 (ms)</label>
           <input
+            id="monitor-max-response"
             v-model.number="maxResponseMs"
             type="number"
             min="0"

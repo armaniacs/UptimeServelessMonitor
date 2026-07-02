@@ -314,6 +314,31 @@ describe('SettingsPanel', () => {
     expect(setCalls[0].settings).toMatchObject({ chart_line_width: 5 })
   })
 
+  it('全 input / select 要素が label または aria-label と関連付けられている', async () => {
+    const wrapper = mount(SettingsPanel, { shallow: true })
+    await flushPromises()
+
+    const labeledPairs = [
+      { input: '#settings-realert-interval', label: 'label[for="settings-realert-interval"]' },
+      { input: '#settings-chart-line-width', label: 'label[for="settings-chart-line-width"]' },
+    ]
+    for (const { input, label } of labeledPairs) {
+      expect(wrapper.find(input).exists(), `missing input: ${input}`).toBe(true)
+      expect(wrapper.find(label).exists(), `missing label: ${label}`).toBe(true)
+    }
+
+    const ariaInputs = [
+      { id: '#settings-doh-provider', label: 'DoH プロバイダー' },
+      { id: '#settings-ush-endpoint', label: 'USH エンドポイント' },
+      { id: '#settings-ush-api-key', label: 'USH API キー' },
+    ]
+    for (const { id, label } of ariaInputs) {
+      const input = wrapper.find(id)
+      expect(input.exists(), `missing input: ${id}`).toBe(true)
+      expect(input.attributes('aria-label'), `missing aria-label: ${id}`).toBe(label)
+    }
+  })
+
   it('USH設定を含むJSONファイルをインポートするとUSH設定が保存される', async () => {
     const { sqliteClient } = await import('@/db/sqlite-client')
     window.alert = vi.fn()

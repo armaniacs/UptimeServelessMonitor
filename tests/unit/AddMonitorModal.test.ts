@@ -197,4 +197,47 @@ describe('AddMonitorModal', () => {
     await findBtn(wrapper, 'WEBSOCKET').trigger('click')
     expect(wrapper.find('input[placeholder*="wss://"]').exists()).toBe(true)
   })
+
+  it('全 input / select 要素が label または aria-label と関連付けられている', () => {
+    const wrapper = mountModal()
+
+    const labeledPairs = [
+      { input: '#monitor-name', label: 'label[for="monitor-name"]' },
+      { input: '#monitor-url', label: 'label[for="monitor-url"]' },
+      { input: '#monitor-tags', label: 'label[for="monitor-tags"]' },
+      { input: '#monitor-interval', label: 'label[for="monitor-interval"]' },
+      { input: '#monitor-hash-mode', label: 'label[for="monitor-hash-mode"]' },
+      { input: '#monitor-max-response', label: 'label[for="monitor-max-response"]' },
+    ]
+    for (const { input, label } of labeledPairs) {
+      expect(wrapper.find(input).exists(), `missing input: ${input}`).toBe(true)
+      expect(wrapper.find(label).exists(), `missing label: ${label}`).toBe(true)
+    }
+
+    // タイプ選択は button グループだが、role="radiogroup" + aria-label でラベル付け
+    const typeGroup = wrapper.find('[role="radiogroup"]')
+    expect(typeGroup.exists()).toBe(true)
+    expect(typeGroup.attributes('aria-label')).toBe('モニタータイプ')
+    const typeButtons = typeGroup.findAll('[role="radio"]')
+    expect(typeButtons).toHaveLength(7)
+    for (const btn of typeButtons) {
+      expect(btn.attributes('aria-checked')).toBeDefined()
+    }
+  })
+
+  it('keyword タイプの入力欄にラベルがある', async () => {
+    const wrapper = mountModal()
+    await findBtn(wrapper, 'KEYWORD').trigger('click')
+    expect(wrapper.find('label[for="monitor-keyword"]').exists()).toBe(true)
+    expect(wrapper.find('#monitor-keyword').exists()).toBe(true)
+  })
+
+  it('json_query タイプの入力欄にラベルがある', async () => {
+    const wrapper = mountModal()
+    await findBtn(wrapper, 'JSON_QUERY').trigger('click')
+    expect(wrapper.find('label[for="monitor-json-path"]').exists()).toBe(true)
+    expect(wrapper.find('#monitor-json-path').exists()).toBe(true)
+    expect(wrapper.find('label[for="monitor-expected-value"]').exists()).toBe(true)
+    expect(wrapper.find('#monitor-expected-value').exists()).toBe(true)
+  })
 })

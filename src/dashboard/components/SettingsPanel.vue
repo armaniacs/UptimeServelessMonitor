@@ -123,7 +123,9 @@ async function clearAllData() {
       </div>
       <input
         v-if="settings.doh_enabled"
+        id="settings-doh-provider"
         v-model="settings.doh_provider"
+        aria-label="DoH プロバイダー"
         placeholder="https://cloudflare-dns.com/dns-query"
         class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
       />
@@ -133,8 +135,9 @@ async function clearAllData() {
     <section class="space-y-3">
       <h3 class="text-sm font-medium text-gray-300">通知設定</h3>
       <div class="flex gap-2 items-center">
-        <label class="text-sm text-gray-400 w-32 shrink-0">DOWN再通知間隔</label>
+        <label for="settings-realert-interval" class="text-sm text-gray-400 w-32 shrink-0">DOWN再通知間隔</label>
         <select
+          id="settings-realert-interval"
           v-model.number="settings.notify_re_alert_minutes"
           class="flex-1 bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none"
         >
@@ -155,8 +158,9 @@ async function clearAllData() {
     <section class="space-y-3">
       <h3 class="text-sm font-medium text-gray-300">グラフ設定</h3>
       <div class="flex gap-2 items-center">
-        <label class="text-sm text-gray-400 w-32 shrink-0">グラフ線太さ</label>
+        <label for="settings-chart-line-width" class="text-sm text-gray-400 w-32 shrink-0">グラフ線太さ</label>
         <select
+          id="settings-chart-line-width"
           v-model.number="settings.chart_line_width"
           class="flex-1 bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none"
         >
@@ -195,13 +199,17 @@ async function clearAllData() {
     <section class="space-y-3">
       <h3 class="text-sm font-medium text-gray-300">USH 連携（オプション）</h3>
       <input
+        id="settings-ush-endpoint"
         v-model="ushEndpoint"
+        aria-label="USH エンドポイント"
         placeholder="https://your.ush.example.com"
         class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
       />
       <input
+        id="settings-ush-api-key"
         v-model="ushApiKey"
         type="password"
+        aria-label="USH API キー"
         placeholder="API Key"
         class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
       />

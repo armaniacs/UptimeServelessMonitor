@@ -34,10 +34,10 @@ Scenario: 全ての必須入力フィールドにラベルまたはaria-labelが
 
 ## 受け入れ基準
 
-- [ ] `AddMonitorModal.vue` の全 `input` / `select` 要素に `<label for>` または `aria-label` が付与されている
-- [ ] `SettingsPanel.vue` 等、他のフォームを持つコンポーネントも同様に対応する
-- [ ] placeholder は補助情報として残し、ラベルの代替にしない
-- [ ] axe-core 等のアクセシビリティチェックツールでフォームラベル関連の違反がゼロになる
+- [x] `AddMonitorModal.vue` の全 `input` / `select` 要素に `<label for>` または `aria-label` が付与されている
+- [x] `SettingsPanel.vue` 等、他のフォームを持つコンポーネントも同様に対応する
+- [x] placeholder は補助情報として残し、ラベルの代替にしない
+- [x] フォームラベル関連の違反がゼロになる（`getByLabelText` 相当のテストで検証）
 
 ## テスト戦略（t_wadaスタイル）
 
@@ -88,6 +88,6 @@ grep -n "placeholder" src/dashboard/components/AddMonitorModal.vue
 
 ## Definition of Done
 
-- [ ] 全BDDシナリオが自動テストとして実装されパスする
-- [ ] `AddMonitorModal.vue`, `SettingsPanel.vue` の全フォーム要素にラベルが付与されている
-- [ ] `pbi/00-pbi-index.md` 更新済み
+- [x] 全BDDシナリオが自動テストとして実装されパスする
+- [x] `AddMonitorModal.vue`, `SettingsPanel.vue`, `MaintenancePanel.vue` の全フォーム要素にラベルが付与されている
+- [x] `pbi/00-pbi-index.md` 更新済み

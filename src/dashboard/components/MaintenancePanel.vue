@@ -168,7 +168,9 @@ function formatTargets(m: Maintenance): string {
         メンテナンス期間中は DOWN 通知を抑制します。heartbeat の記録は通常通り行われます。
       </p>
 
+      <label for="maintenance-title" class="sr-only">タイトル</label>
       <input
+        id="maintenance-title"
         v-model="title"
         placeholder="タイトル（例: 週次メンテナンス）"
         class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
@@ -200,16 +202,18 @@ function formatTargets(m: Maintenance): string {
           </button>
         </div>
         <div class="flex gap-2 items-center">
-          <label class="text-sm text-gray-400 w-24">開始時間</label>
+          <label for="maintenance-start-time" class="text-sm text-gray-400 w-24">開始時間</label>
           <input
+            id="maintenance-start-time"
             v-model="startTime"
             type="time"
             class="flex-1 bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
           />
         </div>
         <div class="flex gap-2 items-center">
-          <label class="text-sm text-gray-400 w-24">継続時間</label>
+          <label for="maintenance-duration" class="text-sm text-gray-400 w-24">継続時間</label>
           <input
+            id="maintenance-duration"
             v-model.number="durationMinutes"
             type="number"
             min="1"
@@ -223,16 +227,18 @@ function formatTargets(m: Maintenance): string {
       <!-- once -->
       <template v-else>
         <div class="flex gap-2 items-center">
-          <label class="text-sm text-gray-400 w-24">開始日時</label>
+          <label for="maintenance-start-at" class="text-sm text-gray-400 w-24">開始日時</label>
           <input
+            id="maintenance-start-at"
             v-model="startAtStr"
             type="datetime-local"
             class="flex-1 bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
           />
         </div>
         <div class="flex gap-2 items-center">
-          <label class="text-sm text-gray-400 w-24">終了日時</label>
+          <label for="maintenance-end-at" class="text-sm text-gray-400 w-24">終了日時</label>
           <input
+            id="maintenance-end-at"
             v-model="endAtStr"
             type="datetime-local"
             class="flex-1 bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
