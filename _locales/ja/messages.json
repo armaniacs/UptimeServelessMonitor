@@ -66,6 +66,7 @@
   "addMonitor_maxResponsePlaceholder": { "message": "0 = 無制限" },
   "addMonitor_error_nameRequired": { "message": "表示名は必須です" },
   "addMonitor_error_urlRequired": { "message": "URLは必須です" },
+  "addMonitor_error_httpPortNoPath": { "message": "HTTP-PORT モニターは host:port 形式のみ対応しています。パスを含む URL を監視したい場合は、HTTP モニターを使用してください。" },
   "addMonitor_error_keywordRequired": { "message": "キーワードは必須です" },
   "addMonitor_error_jsonRequired": { "message": "JSONパスと期待値は必須です" },
 

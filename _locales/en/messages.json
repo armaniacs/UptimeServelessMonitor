@@ -66,6 +66,7 @@
   "addMonitor_maxResponsePlaceholder": { "message": "0 = unlimited" },
   "addMonitor_error_nameRequired": { "message": "Display name is required" },
   "addMonitor_error_urlRequired": { "message": "URL is required" },
+  "addMonitor_error_httpPortNoPath": { "message": "HTTP-PORT monitors only support host:port format. Use HTTP monitor for URLs with paths." },
   "addMonitor_error_keywordRequired": { "message": "Keyword is required" },
   "addMonitor_error_jsonRequired": { "message": "JSON path and expected value are required" },
 

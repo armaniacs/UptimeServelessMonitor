@@ -107,6 +107,29 @@ describe('AddMonitorModal', () => {
     expect(wrapper.text()).toContain('JSONパスと期待値は必須です')
   })
 
+  it('http-port タイプでパスを含む URL の場合はバリデーションエラーを表示する', async () => {
+    const wrapper = mountModal()
+    await wrapper.find('input[placeholder="表示名"]').setValue('HTTP Port Test')
+    await findBtn(wrapper, 'HTTP-PORT').trigger('click')
+    await wrapper.find('input[placeholder="example.com:5432"]').setValue('example.com/path/to/api')
+    await findSubmitBtn(wrapper).trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('HTTP-PORT モニターは host:port 形式のみ対応しています')
+  })
+
+  it('http-port タイプで host:port 形式の URL は正常に送信される', async () => {
+    const wrapper = mountModal()
+    await wrapper.find('input[placeholder="表示名"]').setValue('HTTP Port Test')
+    await findBtn(wrapper, 'HTTP-PORT').trigger('click')
+    await wrapper.find('input[placeholder="example.com:5432"]').setValue('example.com:5432')
+    await findSubmitBtn(wrapper).trigger('click')
+    await flushPromises()
+
+    const emitted = wrapper.emitted('add')
+    expect(emitted).toHaveLength(1)
+    expect(emitted![0][0]).toMatchObject({ name: 'HTTP Port Test', type: 'http-port', url: 'example.com:5432' })
+  })
+
   it('正常に入力して追加ボタンを押すと add イベントを発行する', async () => {
     const wrapper = mountModal()
     await wrapper.find('input[placeholder="表示名"]').setValue('New Monitor')

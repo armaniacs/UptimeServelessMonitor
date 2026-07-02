@@ -70,6 +70,10 @@ function submit() {
     error.value = t('addMonitor_error_urlRequired')
     return
   }
+  if (type.value === 'http-port' && url.value.includes('/')) {
+    error.value = t('addMonitor_error_httpPortNoPath')
+    return
+  }
   if (type.value === 'keyword' && !keyword.value.trim()) {
     error.value = t('addMonitor_error_keywordRequired')
     return

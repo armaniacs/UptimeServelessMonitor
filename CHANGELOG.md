@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **PBI-32 UI文字列の i18n 化**: `chrome.i18n.getMessage()` を使用した多言語対応基盤を導入。日本語（`_locales/ja/messages.json`）と英語（`_locales/en/messages.json`）のメッセージカタログを作成。主要コンポーネント（MonitorList、AddMonitorModal、SettingsPanel、MaintenancePanel、MonitorCard）のハードコードされた日本語文字列を `t()` 関数経由で参照するように移行。テスト環境では `tests/helpers/chrome-mock.ts` で i18n モックを提供。
 - **PBI-38 ステータスページと通知文言の i18n 化**: ステータスページ（`src/status/App.vue`）と通知文言（`src/background/index.ts`）を i18n 化。ステータスページの「全システム正常稼働中」「一部障害発生」「大規模障害発生」などの文字列と、通知の「ダウンしました」「ダウンしています」「復旧しました」などの文言を多言語対応。
 
+### Fixed
+
+- **PBI-39 HTTP-PORT モニターの URL バリデーション強化**: `http-port` タイプでパスを含む URL（例: `example.com/path/to/api`）が入力された場合、明確なエラーメッセージを表示するようにバリデーションを追加。パスを含む URL を監視したい場合は HTTP モニターを使用するよう案内。
+
 ## [0.5.4] - 2026-07-02
 
 ### Fixed
