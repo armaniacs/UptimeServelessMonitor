@@ -13,6 +13,14 @@ let installedListeners: Array<() => void> = []
 let onClickedListeners: Array<() => void> = []
 let externalMessageListeners: Array<(msg: any, sender: any, sendResponse: (r: any) => void) => boolean | void> = []
 
+async function triggerAlarm(): Promise<void> {
+  for (const listener of alarmListeners) {
+    listener({ name: 'usm-tick' } as chrome.alarms.Alarm)
+  }
+  // Allow the async runMonitoringCycle chain to complete
+  await new Promise(resolve => setTimeout(resolve, 10))
+}
+
 const DEFAULT_SETTINGS: AppSettings = {
   doh_provider: 'https://cloudflare-dns.com/dns-query',
   doh_enabled: true,
@@ -192,14 +200,6 @@ describe('background/index service worker', () => {
   afterEach(() => {
     vi.restoreAllMocks()
   })
-
-  async function triggerAlarm(): Promise<void> {
-    for (const listener of alarmListeners) {
-      listener({ name: 'usm-tick' } as chrome.alarms.Alarm)
-    }
-    // Allow the async runMonitoringCycle chain to complete
-    await new Promise(resolve => setTimeout(resolve, 10))
-  }
 
   it('インストール時に 1分間隔のアラームを作成する', async () => {
     expect(chrome.alarms.create).toHaveBeenCalledWith('usm-tick', { periodInMinutes: 1 })
@@ -571,6 +571,62 @@ describe('background/index service worker', () => {
 
     expect(handlePushHeartbeat).not.toHaveBeenCalled()
     expect(sendResponse).toHaveBeenCalledWith({ ok: true })
+  })
+})
+
+describe('background/index service worker - initDb not ready', () => {
+  beforeEach(async () => {
+    // Make initDb take a long time so tests can exercise the not-ready path.
+    mockRunMigrationIfNeeded.mockImplementation(() => new Promise(resolve => setTimeout(resolve, 1000)))
+    vi.resetModules()
+    monitors.length = 0
+    heartbeats.length = 0
+    maintenances.length = 0
+
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    ;(globalThis as any).chrome = buildChromeMock()
+
+    await import('@/background/index')
+    // Do NOT wait for initDb here.
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('initDb 完了前にアラームが発火しても監視サイクルはスキップされる', async () => {
+    monitors.push({ id: 1, name: 'A', type: 'http', url: 'https://a.com', hash_mode: 'path', interval_sec: 60, active: true })
+
+    await triggerAlarm()
+
+    expect(heartbeats).toHaveLength(0)
+    expect(console.log).toHaveBeenCalledWith('[USM] initDb not ready, skipping alarm')
+  })
+
+  it('initDb 完了前の run-now メッセージは無視される', async () => {
+    monitors.push({ id: 1, name: 'A', type: 'http', url: 'https://a.com', hash_mode: 'path', interval_sec: 60, active: true })
+
+    for (const listener of messageListeners) {
+      listener({ type: 'run-now' }, {}, () => {})
+    }
+    await new Promise(resolve => setTimeout(resolve, 10))
+
+    const { checkHttp } = await import('@/background/monitor')
+    expect(checkHttp).not.toHaveBeenCalled()
+    expect(console.log).toHaveBeenCalledWith('[USM] initDb not ready, ignoring run-now')
+  })
+
+  it('initDb 完了後にアラームが発火すると監視サイクルが実行される', async () => {
+    monitors.push({ id: 1, name: 'A', type: 'http', url: 'https://a.com', hash_mode: 'path', interval_sec: 60, active: true })
+
+    // Wait for initDb to complete. runIfCooledDown() may also run one cycle.
+    await new Promise(resolve => setTimeout(resolve, 1100))
+
+    await triggerAlarm()
+
+    expect(heartbeats.length).toBeGreaterThan(0)
+    expect(heartbeats.some(h => h.status === 1)).toBe(true)
   })
 })
 

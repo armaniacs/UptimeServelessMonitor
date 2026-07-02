@@ -22,10 +22,10 @@ initDb().then(() => runIfCooledDown()).catch(() => {})
 
 ## 受け入れ基準
 
-- [ ] `initDb()` 完了前に `chrome.alarms.onAlarm` が発火しても `runMonitoringCycle()` は実行されない
-- [ ] `initDb()` 完了前に `run-now` メッセージを受信しても監視サイクルは実行されない
-- [ ] `initDb()` 完了後に受信したアラーム/メッセージは通常通り処理される
-- [ ] `initDb()` 失敗時でも、リスナーは以降のイベントを処理し続ける（ただし監視サイクルは `db` 操作可能な範囲で動作する）
+- [x] `initDb()` 完了前に `chrome.alarms.onAlarm` が発火しても `runMonitoringCycle()` は実行されない
+- [x] `initDb()` 完了前に `run-now` メッセージを受信しても監視サイクルは実行されない
+- [x] `initDb()` 完了後に受信したアラーム/メッセージは通常通り処理される
+- [x] `initDb()` 失敗時でも、リスナーは以降のイベントを処理し続ける（ただし監視サイクルは `db` 操作可能な範囲で動作する）
 
 ## 実装方針
 
@@ -66,7 +66,7 @@ Scenario: DB 初期化中の run-now メッセージは無視される
 
 ## Definition of Done
 
-- [ ] 全BDDシナリオが自動テストとして実装されパスする
-- [ ] 既存の background-index テストが引き続きパスする
-- [ ] コードレビュー完了
-- [ ] `pbi/00-pbi-index.md` 更新済み
+- [x] 全BDDシナリオが自動テストとして実装されパスする
+- [x] 既存の background-index テストが引き続きパスする
+- [x] コードレビュー完了
+- [x] `pbi/00-pbi-index.md` 更新済み

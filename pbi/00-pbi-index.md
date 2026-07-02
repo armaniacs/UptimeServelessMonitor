@@ -55,8 +55,8 @@
 | 33 | [fix-form-accessibility-labels](2026-07-02-33-fix-form-accessibility-labels.md) | フォーム入力にラベルを追加（アクセシビリティ対応） | 🔨 | ⭐ |
 | 34 | [feat-offscreen-recovery](2026-07-02-34-feat-offscreen-recovery.md) | Offscreen Document 回復機構（ping ハートビート + 強制再作成） | 🔨 | ⭐⭐ |
 | 35 | [fix-ipv6-http-port-parsing](2026-07-02-35-fix-ipv6-http-port-parsing.md) | HTTP Port モニターの IPv6 アドレス host:port 解析修正 | 🔨 | ⭐ |
-| 36 | [fix-sqlite-concurrency-serialization](2026-07-02-36-fix-sqlite-concurrency-serialization.md) | SQLite Worker リクエストの直列化 | 📋 | ⭐⭐ |
-| 37 | [fix-initdb-monitoring-cycle-race](2026-07-02-37-fix-initdb-monitoring-cycle-race.md) | initDb() 完了前の監視サイクル実行を防ぐ | 📋 | ⭐⭐ |
+| 36 | [fix-sqlite-concurrency-serialization](2026-07-02-36-fix-sqlite-concurrency-serialization.md) | SQLite Worker リクエストの直列化 | 🔨 | ⭐⭐ |
+| 37 | [fix-initdb-monitoring-cycle-race](2026-07-02-37-fix-initdb-monitoring-cycle-race.md) | initDb() 完了前の監視サイクル実行を防ぐ | 🔨 | ⭐⭐ |
 
 **難易度: ⭐=小（〜半日）、⭐⭐=中（1日）、⭐⭐⭐=大（2日以上 or 不確実性あり）**
 
@@ -64,10 +64,10 @@
 
 ## 進捗サマリー
 
-- **完了**: 01〜10、12、14〜35 → **33件 / 37件**
+- **完了**: 01〜10、12、14〜37 → **35件 / 37件**
 - **実現不可・Close**: 11（SSL証明書） → **1件**
-- **未着手**: 36〜37 → **2件**
-- **テスト数**: 353件 / 43ファイル（2026-07-02時点）
+- **未着手**: なし
+- **テスト数**: 358件 / 43ファイル（2026-07-02時点）
 
 ---
 
@@ -83,11 +83,11 @@ check-0_5_0 レビュー（`plans/2026-07-01-2145-review-check-0_5_0.md`）+ 深
 6. ~~**PBI-34**: Offscreen Document 回復機構~~ ✅ 完了
 
 ### PBI-30 実装時のレビューから追加された技術負債
-PBI-30 のコードレビューで判明した既存の技術負債を PBI-35〜37 として追加:
+PBI-30 のコードレビューで判明した既存の技術負債を PBI-35〜37 として追加。すべて対応済み:
 
-- **PBI-35**: HTTP Port モニターの IPv6 アドレス解析修正（小）
-- **PBI-36**: SQLite Worker リクエストの直列化（中）
-- **PBI-37**: initDb() 完了前の監視サイクル実行を防ぐ（中）
+- ~~**PBI-35**: HTTP Port モニターの IPv6 アドレス解析修正（小）~~ ✅ 完了
+- ~~**PBI-36**: SQLite Worker リクエストの直列化（中）~~ ✅ 完了
+- ~~**PBI-37**: initDb() 完了前の監視サイクル実行を防ぐ（中）~~ ✅ 完了
 
 ### スパイク先行が必要
 PBI-32（i18n）は方式決定（vue-i18n vs chrome.i18n）をプロトタイプで検証してから着手すること。

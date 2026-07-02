@@ -223,6 +223,19 @@ export function resetWorkerDb(): void {
   _db = null
 }
 
+// Serialize all DB-mutating requests so that only one handle() runs at a time.
+// This prevents interleaved awaits from observing intermediate transaction
+// states (e.g. monitors.getAll returning an empty list while db.migrate is
+// between DELETE and INSERT). db.ping bypasses the queue so liveness checks
+// stay responsive even when a long migration is queued.
+let _queue = Promise.resolve()
+
+async function serial<T>(fn: () => Promise<T>): Promise<T> {
+  const result = _queue.then(fn)
+  _queue = result.catch(() => {})
+  return result
+}
+
 export async function handle(req: DbRequest): Promise<DbResponse> {
   // Respond immediately without DB init — used to detect listener readiness.
   if (req.type === 'db.ping') return { ok: true, data: 'pong' }
@@ -526,6 +539,8 @@ export async function handle(req: DbRequest): Promise<DbResponse> {
 
 self.onmessage = async (event: MessageEvent<{ requestId: string; request: DbRequest }>) => {
   const { requestId, request } = event.data
-  const response = await handle(request)
+  const response = request.type === 'db.ping'
+    ? await handle(request)
+    : await serial(() => handle(request))
   self.postMessage({ requestId, response })
 }

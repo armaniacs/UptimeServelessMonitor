@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **PBI-37 initDb 完了前の監視サイクル実行を防ぐ**: `src/background/index.ts` に `_dbReady` フラグを導入。`initDb()` 完了前に `chrome.alarms.onAlarm` や `run-now` メッセージが発生しても `runMonitoringCycle()` を実行しない。`initDb()` 失敗時もフラグは立ち、以降のイベントは通常処理される。
+- **PBI-36 SQLite Worker リクエスト直列化**: `src/offscreen/worker.ts` に Promise ベースのキューを導入。`db.migrate` / `db.tcpRename` などのトランザクション中に `monitors.getAll` などの読み取りが重なって中間状態を観測するのを防ぐ。`db.ping` は生存確認の応答性を保つためキューをバイパス。
 - **PBI-35 HTTP Port モニターの IPv6 解析テスト追加**: `[::1]:8080` / `[2001:db8::1]` / `192.168.1.1:8080` などの IPv4/IPv6 アドレスとポートを正しく解析し、`fetch` に `http://[host]:port` 形式で渡すことを検証するテストを追加。解析ロジック自体は PBI-30 で実装済み。
 
 ## [0.5.3] - 2026-07-02

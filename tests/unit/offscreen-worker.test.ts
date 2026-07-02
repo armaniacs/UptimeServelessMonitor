@@ -391,4 +391,71 @@ describe('offscreen worker handle', () => {
       self.onmessage!(new MessageEvent('message', { data: { requestId: 'ping-test', request: { type: 'db.ping' } } }))
     })
   })
+
+  it('db.ping は直列化キューをバイパスする', async () => {
+    return new Promise<void>((resolve) => {
+      const responses: DbResponse[] = []
+      const spy = vi.spyOn(self, 'postMessage').mockImplementation((data: any) => {
+        responses.push(data.response)
+        if (responses.length === 2) {
+          spy.mockRestore()
+          expect(responses.every(r => r.ok && r.data === 'pong')).toBe(true)
+          resolve()
+        }
+      })
+      self.onmessage!(new MessageEvent('message', { data: { requestId: 'p1', request: { type: 'db.ping' } } }))
+      self.onmessage!(new MessageEvent('message', { data: { requestId: 'p2', request: { type: 'db.ping' } } }))
+    })
+  })
+
+  it('並行リクエストは直列化されて一貫した状態を返す', async () => {
+    // Set up an initial monitor so an intermediate empty state would be observable.
+    const initial = await ok<{ id: number }>(await handle({
+      type: 'monitors.add',
+      payload: {
+        name: 'Initial',
+        type: 'http',
+        url: 'https://example.com',
+        hash_mode: 'path',
+        interval_sec: 60,
+        active: true,
+      },
+    }))
+
+    const responses: Array<{ requestId: string; response: DbResponse }> = []
+    const spy = vi.spyOn(self, 'postMessage').mockImplementation((data: any) => {
+      responses.push(data)
+    })
+
+    // Fire migrate and getAll concurrently through the onmessage wrapper.
+    const migrateRequest: DbRequest = {
+      type: 'db.migrate',
+      dexieData: {
+        monitors: [{ id: 99, name: 'Migrated', type: 'http', url: 'https://migrated.example.com', hash_mode: 'path', interval_sec: 60, active: true }],
+        heartbeats: [],
+        maintenances: [],
+      },
+    }
+
+    self.onmessage!(new MessageEvent('message', { data: { requestId: 'mig', request: migrateRequest } }))
+    self.onmessage!(new MessageEvent('message', { data: { requestId: 'get', request: { type: 'monitors.getAll' } } }))
+
+    // Wait for both to complete.
+    await vi.waitFor(() => {
+      expect(responses.length).toBe(2)
+    }, { timeout: 5000 })
+
+    spy.mockRestore()
+
+    const getAllResponse = responses.find(r => r.requestId === 'get')?.response
+    expect(getAllResponse?.ok).toBe(true)
+    const list = (getAllResponse as { data: { id: number; name: string }[] }).data
+    // With serialization, getAll sees either the initial monitor or the migrated monitor,
+    // never the intermediate empty state between migrate's DELETE and INSERT.
+    expect(list.length).toBeGreaterThan(0)
+    const names = list.map(m => m.name)
+    expect(names).toSatisfy((ns: string[]) =>
+      ns.includes('Initial') || ns.includes('Migrated')
+    )
+  })
 })

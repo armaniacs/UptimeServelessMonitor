@@ -16,6 +16,8 @@ const MAX_ATTEMPTS = 3
 const RETRY_DELAY_MS = 5_000
 const COOLDOWN_MS = 30_000
 
+let _dbReady = false
+
 chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create(ALARM_NAME, { periodInMinutes: 1 })
 })
@@ -28,7 +30,15 @@ chrome.alarms.get(ALARM_NAME, alarm => {
 })
 
 // Offscreen起動 + 移行（失敗しても SW は動作継続）
-initDb().then(() => runIfCooledDown()).catch(() => {})
+initDb()
+  .then(() => {
+    _dbReady = true
+    return runIfCooledDown()
+  })
+  .catch((err) => {
+    console.warn('[USM] initDb failed, continuing with degraded mode', err)
+    _dbReady = true
+  })
 
 chrome.action.onClicked.addListener(() => {
   const url = chrome.runtime.getURL('src/dashboard/index.html')
@@ -44,11 +54,19 @@ chrome.action.onClicked.addListener(() => {
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name !== ALARM_NAME) return
+  if (!_dbReady) {
+    console.log('[USM] initDb not ready, skipping alarm')
+    return
+  }
   await runMonitoringCycle()
 })
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === 'run-now') {
+    if (!_dbReady) {
+      console.log('[USM] initDb not ready, ignoring run-now')
+      return
+    }
     void runMonitoringCycle()
   }
   if (msg?.type === 'push' && typeof msg.token === 'string') {
