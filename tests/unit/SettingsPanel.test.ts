@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import SettingsPanel from '@/dashboard/components/SettingsPanel.vue'
 import { DEFAULT_SETTINGS } from '@/shared/types'
+import { createChromeMock } from '../helpers/chrome-mock'
 
 // jsdom は Blob.text() / File.text() を実装していないため、FileReader で代替する
 if (!Blob.prototype.text) {
@@ -34,7 +35,7 @@ describe('SettingsPanel', () => {
   beforeEach(() => {
     storageData = {}
     setCalls = []
-    ;(globalThis as any).chrome = {
+    ;(globalThis as any).chrome = createChromeMock({
       storage: {
         local: {
           get: vi.fn((_key: string, callback: (result: Record<string, unknown>) => void) => {
@@ -48,7 +49,7 @@ describe('SettingsPanel', () => {
         getURL: vi.fn((path: string) => `chrome-extension://test/${path}`),
         sendMessage: vi.fn(() => Promise.resolve()),
       },
-    }
+    })
   })
 
   afterEach(() => { vi.restoreAllMocks() })

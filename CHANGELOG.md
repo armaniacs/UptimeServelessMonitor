@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.6.0] - 2026-07-03
+
+### Added
+
+- **PBI-32 UI文字列の i18n 化**: `chrome.i18n.getMessage()` を使用した多言語対応基盤を導入。日本語（`_locales/ja/messages.json`）と英語（`_locales/en/messages.json`）のメッセージカタログを作成。主要コンポーネント（MonitorList、AddMonitorModal、SettingsPanel、MaintenancePanel、MonitorCard）のハードコードされた日本語文字列を `t()` 関数経由で参照するように移行。テスト環境では `tests/helpers/chrome-mock.ts` で i18n モックを提供。
+
 ## [0.5.4] - 2026-07-02
 
 ### Fixed

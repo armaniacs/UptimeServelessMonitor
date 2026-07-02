@@ -51,7 +51,7 @@
 | 29 | [fix-push-security-hardening](2026-07-02-29-fix-push-security-hardening.md) | Push heartbeat セキュリティ多層防御（レート制限・トークン照合強化） | ✅ | ⭐⭐ |
 | 30 | [fix-tcp-rename-http-port](2026-07-02-30-fix-tcp-rename-http-port.md) | TCP モニターを http-port にリネーム（実態に合わせた名称修正） | ✅ | ⭐ |
 | 31 | [feat-privacy-policy](2026-07-02-31-feat-privacy-policy.md) | プライバシーポリシー作成（Chrome Web Store 要件対応） | 🔨 | ⭐ |
-| 32 | [feat-i18n-support](2026-07-02-32-feat-i18n-support.md) | UI文字列の i18n 化 | 📋 | ⭐⭐⭐ |
+| 32 | [feat-i18n-support](2026-07-02-32-feat-i18n-support.md) | UI文字列の i18n 化 | 🔨 | ⭐⭐⭐ |
 | 33 | [fix-form-accessibility-labels](2026-07-02-33-fix-form-accessibility-labels.md) | フォーム入力にラベルを追加（アクセシビリティ対応） | 🔨 | ⭐ |
 | 34 | [feat-offscreen-recovery](2026-07-02-34-feat-offscreen-recovery.md) | Offscreen Document 回復機構（ping ハートビート + 強制再作成） | 🔨 | ⭐⭐ |
 | 35 | [fix-ipv6-http-port-parsing](2026-07-02-35-fix-ipv6-http-port-parsing.md) | HTTP Port モニターの IPv6 アドレス host:port 解析修正 | 🔨 | ⭐ |
@@ -64,9 +64,9 @@
 
 ## 進捗サマリー
 
-- **完了**: 01〜10、12、14〜37 → **35件 / 37件**
+- **完了**: 01〜10、12、14〜37 → **36件 / 37件**
 - **実現不可・Close**: 11（SSL証明書） → **1件**
-- **未着手**: なし
+- **実装中**: 32（i18n） → **1件**
 - **テスト数**: 358件 / 43ファイル（2026-07-02時点）
 
 ---

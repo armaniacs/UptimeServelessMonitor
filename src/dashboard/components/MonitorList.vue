@@ -7,6 +7,7 @@ import { useMonitors } from '../composables/useMonitors'
 import { useHeartbeats } from '../composables/useHeartbeats'
 import { filterByTag, collectAllTags } from '@/shared/tag-filter'
 import { isInMaintenance } from '@/background/maintenance'
+import { t } from '@/shared/i18n'
 import MonitorCard from './MonitorCard.vue'
 import AddMonitorModal from './AddMonitorModal.vue'
 import ProbeLog from './ProbeLog.vue'
@@ -85,14 +86,14 @@ const { heartbeats: selectedHeartbeats } = useHeartbeats(selectedIdRef)
     <div class="flex-1 min-w-0 space-y-3">
       <div class="flex justify-between items-center">
         <p v-if="!loading && monitors.length === 0" class="text-gray-500 text-sm">
-          監視対象がありません。最初の監視を追加してください。
+          {{ t('monitorList_empty') }}
         </p>
         <div v-else />
         <button
           class="px-4 py-2 bg-green-600 hover:bg-green-500 text-white rounded-lg text-sm font-medium transition shrink-0"
           @click="showAddModal = true"
         >
-          + 監視を追加
+          {{ t('monitorList_addMonitor') }}
         </button>
       </div>
 
@@ -101,7 +102,7 @@ const { heartbeats: selectedHeartbeats } = useHeartbeats(selectedIdRef)
           class="text-xs px-3 py-1 rounded-full transition"
           :class="activeTag === null ? 'bg-green-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white'"
           @click="activeTag = null"
-        >すべて</button>
+        >{{ t('common_all') }}</button>
         <button
           v-for="tag in allTags"
           :key="tag"
@@ -111,7 +112,7 @@ const { heartbeats: selectedHeartbeats } = useHeartbeats(selectedIdRef)
         >{{ tag }}</button>
       </div>
 
-      <div v-if="loading" class="text-gray-500 text-sm">読み込み中...</div>
+      <div v-if="loading" class="text-gray-500 text-sm">{{ t('common_loading') }}</div>
 
       <div v-else class="space-y-3">
         <MonitorCard
@@ -146,7 +147,7 @@ const { heartbeats: selectedHeartbeats } = useHeartbeats(selectedIdRef)
       class="w-80 shrink-0 bg-gray-900/40 rounded-xl p-4 h-[480px] sticky top-6
              flex items-center justify-center border border-dashed border-gray-800 h-[560px]"
     >
-      <p class="text-xs text-gray-600 text-center">モニターをクリックして<br/>Probe Logを表示</p>
+      <p class="text-xs text-gray-600 text-center">{{ t('monitorList_probeLogPlaceholder') }}</p>
     </div>
   </div>
 

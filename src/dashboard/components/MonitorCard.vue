@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { Monitor } from '@/shared/types'
 import { useHeartbeats } from '../composables/useHeartbeats'
+import { t } from '@/shared/i18n'
 import HeartbeatBar from './HeartbeatBar.vue'
 import ResponseTimeChart from './ResponseTimeChart.vue'
 
@@ -51,7 +52,7 @@ const latestPing = computed(() =>
         <span
           v-if="inMaintenance"
           class="text-xs text-yellow-500"
-          title="メンテナンス期間中"
+          :title="t('monitorCard_maintenanceTooltip')"
         >
           🔧
         </span>
@@ -91,14 +92,14 @@ const latestPing = computed(() =>
 
         <button
           class="text-gray-600 hover:text-blue-400 transition text-sm"
-          title="編集"
+          :title="t('monitorCard_editTooltip')"
           @click="emit('edit', monitor.id!)"
         >
           ✎
         </button>
         <button
           class="text-gray-600 hover:text-red-400 transition text-sm"
-          title="削除"
+          :title="t('monitorCard_deleteTooltip')"
           @click="emit('delete', monitor.id!)"
         >
           ✕

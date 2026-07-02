@@ -2,12 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import AddMonitorModal from '@/dashboard/components/AddMonitorModal.vue'
 import type { Monitor } from '@/shared/types'
+import { createChromeMock } from '../helpers/chrome-mock'
 
 // AddMonitorModal テンプレート内で chrome.runtime.id を参照するため
 // Vue の globalProperties に chrome を注入する
-const chromeMock = {
+const chromeMock = createChromeMock({
   runtime: { id: 'test-ext-id' },
-}
+})
 
 function findBtn(wrapper: ReturnType<typeof mount>, text: string) {
   return wrapper.findAll('button').find(b => b.text().includes(text))!

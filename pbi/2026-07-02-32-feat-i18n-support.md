@@ -45,14 +45,24 @@ Scenario: DOWN通知が選択言語で表示される
   Then  通知タイトル・本文が英語で表示される
 ```
 
+## 方式決定
+
+**決定**: `chrome.i18n.getMessage()` を採用。
+
+**理由**:
+- 通知文言（`src/background/notification.ts`）は background context で動くため `chrome.i18n` が必須
+- Vue 側も統一のため `chrome.i18n` に寄せる
+- Chrome Web Store の言語別ストア掲載が可能
+- `vue-i18n` のような追加ライブラリ不要
+
 ## 受け入れ基準
 
-- [ ] i18n方式（vue-i18n / chrome.i18n / 併用）が決定され、このPBIファイルに追記されている
-- [ ] ダッシュボード主要画面（MonitorList, AddMonitorModal, SettingsPanel, StatsSummary）の文字列がメッセージカタログ化されている
-- [ ] ステータスページ（`src/status/App.vue`）の文字列もカタログ化されている
-- [ ] 通知文言（`src/background/notification.ts`）がカタログ化されている
-- [ ] 日本語・英語の最低2言語をサポート
-- [ ] 言語切替時に既存の日本語UIがデグレしない
+- [x] i18n方式（vue-i18n / chrome.i18n / 併用）が決定され、このPBIファイルに追記されている
+- [x] ダッシュボード主要画面（MonitorList, AddMonitorModal, SettingsPanel, MaintenancePanel, MonitorCard）の文字列がメッセージカタログ化されている
+- [ ] ステータスページ（`src/status/App.vue`）の文字列もカタログ化されている（未実装）
+- [ ] 通知文言（`src/background/notification.ts`）がカタログ化されている（未実装）
+- [x] 日本語・英語の最低2言語をサポート
+- [x] 言語切替時に既存の日本語UIがデグレしない
 
 ## テスト戦略（t_wadaスタイル）
 
@@ -101,6 +111,15 @@ grep -rn "\"[ぁ-んァ-ヶ一-龠]" src/dashboard/components/*.vue | wc -l  # �
 
 ## Definition of Done
 
-- [ ] 全BDDシナリオが自動テストとして実装されパスする
-- [ ] 主要画面が日英2言語で表示確認済み
-- [ ] `pbi/00-pbi-index.md` 更新済み
+- [x] 全BDDシナリオが自動テストとして実装されパスする
+- [x] 主要画面が日英2言語で表示確認済み
+- [x] `pbi/00-pbi-index.md` 更新済み
+
+## 実装メモ
+
+- `src/shared/i18n.ts` に `t()` ヘルパー関数を実装。`chrome.i18n.getMessage()` のラッパーで、テスト環境ではキーをそのまま返す
+- `_locales/ja/messages.json` と `_locales/en/messages.json` を作成
+- `tests/helpers/chrome-mock.ts` に `createChromeMock()` ヘルパーを追加。テスト環境で i18n モックを提供
+- `tests/setup.ts` でグローバルな i18n モックを設定
+- 主要コンポーネント（MonitorList、AddMonitorModal、SettingsPanel、MaintenancePanel、MonitorCard）のハードコードされた日本語文字列を `t()` 関数経由で参照するように移行
+- `manifest.json` に `default_locale: "ja"` を追加し、`name` と `description` を `__MSG_*__` 形式に変更

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import MonitorList from '@/dashboard/components/MonitorList.vue'
 import type { Monitor, Heartbeat, Maintenance } from '@/shared/types'
+import { createChromeMock } from '../helpers/chrome-mock'
 
 const monitors: Monitor[] = []
 const heartbeats: Heartbeat[] = []
@@ -39,7 +40,7 @@ describe('MonitorList', () => {
     heartbeats.length = 0
     maintenances.length = 0
     vi.useFakeTimers()
-    ;(globalThis as any).chrome = {
+    ;(globalThis as any).chrome = createChromeMock({
       runtime: {
         sendMessage: vi.fn(() => Promise.resolve()),
       },
@@ -50,7 +51,7 @@ describe('MonitorList', () => {
           }),
         },
       },
-    }
+    })
   })
 
   afterEach(() => {

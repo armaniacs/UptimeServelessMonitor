@@ -2,15 +2,16 @@
 import { ref, computed, onMounted } from 'vue'
 import { sqliteClient as db } from '@/db/sqlite-client'
 import type { Maintenance, Monitor } from '@/shared/types'
+import { t } from '@/shared/i18n'
 
 const WEEKDAYS = [
-  { label: '日', value: 0 },
-  { label: '月', value: 1 },
-  { label: '火', value: 2 },
-  { label: '水', value: 3 },
-  { label: '木', value: 4 },
-  { label: '金', value: 5 },
-  { label: '土', value: 6 },
+  { labelKey: 'maintenance_weekday_sun', value: 0 },
+  { labelKey: 'maintenance_weekday_mon', value: 1 },
+  { labelKey: 'maintenance_weekday_tue', value: 2 },
+  { labelKey: 'maintenance_weekday_wed', value: 3 },
+  { labelKey: 'maintenance_weekday_thu', value: 4 },
+  { labelKey: 'maintenance_weekday_fri', value: 5 },
+  { labelKey: 'maintenance_weekday_sat', value: 6 },
 ]
 
 const maintenances = ref<Maintenance[]>([])
@@ -79,7 +80,7 @@ function emitMaintenancesChanged() {
 async function addMaintenance() {
   error.value = ''
   if (!title.value.trim()) {
-    error.value = 'タイトルは必須です'
+    error.value = t('maintenance_error_titleRequired')
     return
   }
 
@@ -88,15 +89,15 @@ async function addMaintenance() {
   let data: Omit<Maintenance, 'id'>
   if (type.value === 'recurring') {
     if (selectedWeekdays.value.length === 0) {
-      error.value = '曜日を選択してください'
+      error.value = t('maintenance_error_weekdaysRequired')
       return
     }
     if (!/^\d{2}:\d{2}$/.test(startTime.value)) {
-      error.value = '開始時間は HH:MM 形式で入力してください'
+      error.value = t('maintenance_error_startTimeFormat')
       return
     }
     if (durationMinutes.value <= 0) {
-      error.value = '継続時間は1分以上にしてください'
+      error.value = t('maintenance_error_durationRequired')
       return
     }
     data = {
@@ -109,17 +110,17 @@ async function addMaintenance() {
     }
   } else {
     if (!startAtStr.value || !endAtStr.value) {
-      error.value = '開始日時と終了日時を入力してください'
+      error.value = t('maintenance_error_datetimesRequired')
       return
     }
     const startAt = new Date(startAtStr.value).getTime()
     const endAt = new Date(endAtStr.value).getTime()
     if (Number.isNaN(startAt) || Number.isNaN(endAt)) {
-      error.value = '無効な日時です'
+      error.value = t('maintenance_error_invalidDatetime')
       return
     }
     if (endAt <= startAt) {
-      error.value = '終了日時は開始日時より後にしてください'
+      error.value = t('maintenance_error_endAfterStart')
       return
     }
     data = {
@@ -147,44 +148,44 @@ function formatMaintenance(m: Maintenance): string {
   if (m.type === 'once') {
     return `${m.title}: ${formatDatetimeLocal(m.start_at ?? 0)} 〜 ${formatDatetimeLocal(m.end_at ?? 0)}`
   }
-  const days = m.weekdays?.map(d => WEEKDAYS.find(w => w.value === d)?.label ?? d).join('') ?? ''
-  return `${m.title}: 毎週 ${days} ${m.start_time}〜（${m.duration_minutes}分）`
+  const days = m.weekdays?.map(d => WEEKDAYS.find(w => w.value === d)?.labelKey ? t(WEEKDAYS.find(w => w.value === d)!.labelKey) : d).join('') ?? ''
+  return t('maintenance_format_recurring', [m.title, days, m.start_time, String(m.duration_minutes)])
 }
 
 function formatTargets(m: Maintenance): string {
-  if (m.monitor_ids.length === 0) return '対象: 全モニター'
+  if (m.monitor_ids.length === 0) return t('maintenance_target_all')
   const names = m.monitor_ids
     .map(id => monitors.value.find(mon => mon.id === id)?.name ?? `#${id}`)
     .join(', ')
-  return `対象: ${names}`
+  return t('maintenance_target_selected', [names])
 }
 </script>
 
 <template>
   <div class="space-y-6">
     <div class="space-y-4">
-      <h3 class="text-sm font-medium text-gray-300">メンテナンス期間</h3>
+      <h3 class="text-sm font-medium text-gray-300">{{ t('maintenance_title') }}</h3>
       <p class="text-xs text-gray-500">
-        メンテナンス期間中は DOWN 通知を抑制します。heartbeat の記録は通常通り行われます。
+        {{ t('maintenance_description') }}
       </p>
 
-      <label for="maintenance-title" class="sr-only">タイトル</label>
+      <label for="maintenance-title" class="sr-only">{{ t('maintenance_titleLabel') }}</label>
       <input
         id="maintenance-title"
         v-model="title"
-        placeholder="タイトル（例: 週次メンテナンス）"
+        :placeholder="t('maintenance_titlePlaceholder')"
         class="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
       />
 
       <div class="flex gap-2">
         <button
-          v-for="t in (['recurring', 'once'] as const)"
-          :key="t"
+          v-for="typeOption in (['recurring', 'once'] as const)"
+          :key="typeOption"
           class="flex-1 py-2 rounded-lg text-sm font-medium transition"
-          :class="type === t ? 'bg-green-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white'"
-          @click="type = t"
+          :class="type === typeOption ? 'bg-green-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white'"
+          @click="type = typeOption"
         >
-          {{ t === 'recurring' ? '繰り返し' : '単発' }}
+          {{ typeOption === 'recurring' ? t('maintenance_recurring') : t('maintenance_once') }}
         </button>
       </div>
 
@@ -198,11 +199,11 @@ function formatTargets(m: Maintenance): string {
             :class="selectedWeekdays.includes(w.value) ? 'bg-green-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white'"
             @click="toggleWeekday(w.value)"
           >
-            {{ w.label }}
+            {{ t(w.labelKey) }}
           </button>
         </div>
         <div class="flex gap-2 items-center">
-          <label for="maintenance-start-time" class="text-sm text-gray-400 w-24">開始時間</label>
+          <label for="maintenance-start-time" class="text-sm text-gray-400 w-24">{{ t('maintenance_startTimeLabel') }}</label>
           <input
             id="maintenance-start-time"
             v-model="startTime"
@@ -211,7 +212,7 @@ function formatTargets(m: Maintenance): string {
           />
         </div>
         <div class="flex gap-2 items-center">
-          <label for="maintenance-duration" class="text-sm text-gray-400 w-24">継続時間</label>
+          <label for="maintenance-duration" class="text-sm text-gray-400 w-24">{{ t('maintenance_durationLabel') }}</label>
           <input
             id="maintenance-duration"
             v-model.number="durationMinutes"
@@ -220,14 +221,14 @@ function formatTargets(m: Maintenance): string {
             step="10"
             class="flex-1 bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
           />
-          <span class="text-sm text-gray-400">分</span>
+          <span class="text-sm text-gray-400">{{ t('maintenance_minutes') }}</span>
         </div>
       </template>
 
       <!-- once -->
       <template v-else>
         <div class="flex gap-2 items-center">
-          <label for="maintenance-start-at" class="text-sm text-gray-400 w-24">開始日時</label>
+          <label for="maintenance-start-at" class="text-sm text-gray-400 w-24">{{ t('maintenance_startAtLabel') }}</label>
           <input
             id="maintenance-start-at"
             v-model="startAtStr"
@@ -236,7 +237,7 @@ function formatTargets(m: Maintenance): string {
           />
         </div>
         <div class="flex gap-2 items-center">
-          <label for="maintenance-end-at" class="text-sm text-gray-400 w-24">終了日時</label>
+          <label for="maintenance-end-at" class="text-sm text-gray-400 w-24">{{ t('maintenance_endAtLabel') }}</label>
           <input
             id="maintenance-end-at"
             v-model="endAtStr"
@@ -250,11 +251,11 @@ function formatTargets(m: Maintenance): string {
       <div class="space-y-2">
         <label class="flex items-center gap-2 text-sm text-gray-400 cursor-pointer">
           <input v-model="targetAll" type="radio" :value="true" class="accent-green-500" />
-          全モニター対象
+          {{ t('maintenance_targetAll') }}
         </label>
         <label class="flex items-center gap-2 text-sm text-gray-400 cursor-pointer">
           <input v-model="targetAll" type="radio" :value="false" class="accent-green-500" />
-          選択したモニターのみ
+          {{ t('maintenance_targetSelected') }}
         </label>
         <div v-if="!targetAll" class="flex flex-wrap gap-2 pl-6">
           <label
@@ -279,13 +280,13 @@ function formatTargets(m: Maintenance): string {
         class="w-full py-2 bg-green-600 hover:bg-green-500 text-white rounded-lg text-sm font-medium transition"
         @click="addMaintenance"
       >
-        メンテナンス期間を追加
+        {{ t('maintenance_addButton') }}
       </button>
     </div>
 
     <!-- 一覧 -->
     <div v-if="!loading && maintenances.length > 0" class="space-y-2">
-      <h4 class="text-xs font-medium text-gray-500 uppercase">登録済みメンテナンス</h4>
+      <h4 class="text-xs font-medium text-gray-500 uppercase">{{ t('maintenance_registeredHeading') }}</h4>
       <div
         v-for="m in maintenances"
         :key="m.id"
@@ -298,7 +299,7 @@ function formatTargets(m: Maintenance): string {
           </div>
           <button
             class="text-gray-500 hover:text-red-400 transition shrink-0"
-            title="削除"
+            :title="t('common_delete')"
             @click="removeMaintenance(m.id!)"
           >
             ✕
