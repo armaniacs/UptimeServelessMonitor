@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **PBI-34 Offscreen Document 回復機構**: Worker クラッシュ後も監視が自動回復するよう、監視サイクル開始時の `db.ping` 生存確認と、タイムアウト時の `closeDocument()` / `createDocument()` 再作成を追加。
+  - ping タイムアウト 5 秒、通常メッセージ送信タイムアウト 10 秒。
+  - 最大 3 回まで回復を試行し、それでも復帰しない場合は監視サイクルをスキップして次回アラームを待つ。
 - **PBI-33 フォーム入力にラベルを追加**: `AddMonitorModal.vue` / `SettingsPanel.vue` / `MaintenancePanel.vue` の全 `input` / `select` 要素に `<label for>` または `aria-label` を付与。placeholder のみに依存していたスクリーンリーダー操作性を修正。
 
 ## [0.5.2] - 2026-07-02

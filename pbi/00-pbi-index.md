@@ -53,7 +53,7 @@
 | 31 | [feat-privacy-policy](2026-07-02-31-feat-privacy-policy.md) | プライバシーポリシー作成（Chrome Web Store 要件対応） | 🔨 | ⭐ |
 | 32 | [feat-i18n-support](2026-07-02-32-feat-i18n-support.md) | UI文字列の i18n 化 | 📋 | ⭐⭐⭐ |
 | 33 | [fix-form-accessibility-labels](2026-07-02-33-fix-form-accessibility-labels.md) | フォーム入力にラベルを追加（アクセシビリティ対応） | 🔨 | ⭐ |
-| 34 | [feat-offscreen-recovery](2026-07-02-34-feat-offscreen-recovery.md) | Offscreen Document 回復機構（ping ハートビート + 強制再作成） | 📋 | ⭐⭐ |
+| 34 | [feat-offscreen-recovery](2026-07-02-34-feat-offscreen-recovery.md) | Offscreen Document 回復機構（ping ハートビート + 強制再作成） | 🔨 | ⭐⭐ |
 | 35 | [fix-ipv6-http-port-parsing](2026-07-02-35-fix-ipv6-http-port-parsing.md) | HTTP Port モニターの IPv6 アドレス host:port 解析修正 | 📋 | ⭐ |
 | 36 | [fix-sqlite-concurrency-serialization](2026-07-02-36-fix-sqlite-concurrency-serialization.md) | SQLite Worker リクエストの直列化 | 📋 | ⭐⭐ |
 | 37 | [fix-initdb-monitoring-cycle-race](2026-07-02-37-fix-initdb-monitoring-cycle-race.md) | initDb() 完了前の監視サイクル実行を防ぐ | 📋 | ⭐⭐ |
@@ -64,10 +64,10 @@
 
 ## 進捗サマリー
 
-- **完了**: 01〜10、12、14〜33 → **31件 / 37件**
+- **完了**: 01〜10、12、14〜34 → **32件 / 37件**
 - **実現不可・Close**: 11（SSL証明書） → **1件**
-- **未着手**: 34〜37 → **4件**
-- **テスト数**: 350件 / 43ファイル（2026-07-02時点）
+- **未着手**: 35〜37 → **3件**
+- **テスト数**: 349件 / 43ファイル（2026-07-02時点）
 
 ---
 
@@ -80,7 +80,7 @@ check-0_5_0 レビュー（`plans/2026-07-01-2145-review-check-0_5_0.md`）+ 深
 3. ~~**PBI-31**: プライバシーポリシー~~ ✅ 完了
 4. **PBI-32**: i18n（方式決定が必要、着手前に vue-i18n vs chrome.i18n を確定）
 5. ~~**PBI-33**: アクセシビリティ（フォームラベル）~~ ✅ 完了
-6. **PBI-34**: Offscreen Document 回復機構
+6. ~~**PBI-34**: Offscreen Document 回復機構~~ ✅ 完了
 
 ### PBI-30 実装時のレビューから追加された技術負債
 PBI-30 のコードレビューで判明した既存の技術負債を PBI-35〜37 として追加:

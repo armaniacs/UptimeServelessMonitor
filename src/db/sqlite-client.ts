@@ -127,12 +127,33 @@ async function _doEnsureViaSwPing(): Promise<void> {
 // ── Core send (to offscreen directly) ─────────────────────────────────────
 
 let _reqCounter = 0
+const DEFAULT_SEND_TIMEOUT_MS = 10_000
+const PING_TIMEOUT_MS = 5_000
+const MAX_RECOVERY_ATTEMPTS = 3
 
-async function sendToOffscreen<T>(request: DbRequest, attempt = 0): Promise<T> {
+async function sendToOffscreenWithTimeout<T>(
+  request: DbRequest,
+  timeoutMs: number,
+): Promise<DbResponse<T> | undefined> {
   const requestId = `usm-${++_reqCounter}-${Date.now()}`
   const msg: OffscreenMessage = { target: 'offscreen', requestId, request }
 
-  const response = await chrome.runtime.sendMessage(msg) as DbResponse<T> | undefined
+  const timeoutPromise = new Promise<undefined>((_, reject) => {
+    setTimeout(() => reject(new Error('[USM db] Offscreen message timeout')), timeoutMs)
+  })
+
+  try {
+    return await Promise.race([
+      chrome.runtime.sendMessage(msg) as Promise<DbResponse<T> | undefined>,
+      timeoutPromise,
+    ])
+  } catch {
+    return undefined
+  }
+}
+
+async function sendToOffscreen<T>(request: DbRequest, attempt = 0): Promise<T> {
+  const response = await sendToOffscreenWithTimeout<T>(request, DEFAULT_SEND_TIMEOUT_MS)
   if (!response) {
     if (attempt < 1) {
       // The offscreen message channel may have been torn down; re-verify once.
@@ -151,6 +172,48 @@ async function sendToOffscreen<T>(request: DbRequest, attempt = 0): Promise<T> {
     throw new Error(`[USM db] ${request.type} failed: ${response.error}`)
   }
   return response.data
+}
+
+/**
+ * Sends a lightweight ping to the Offscreen Worker and attempts to recover
+ * (close + recreate the Offscreen Document) when the ping times out.
+ *
+ * Recovery is only performed in the Service Worker by default. Extension pages
+ * rely on the SW's ensure-offscreen path instead. Tests can opt into recovery
+ * via `allowRecovery`.
+ *
+ * @returns true when the Offscreen Worker responded to ping, false otherwise.
+ */
+export async function pingOffscreen(
+  timeoutMs = PING_TIMEOUT_MS,
+  recoveryAttempt = 0,
+  allowRecovery = _isServiceWorker,
+): Promise<boolean> {
+  const response = await sendToOffscreenWithTimeout<string>({ type: 'db.ping' }, timeoutMs)
+  if (response?.ok && response.data === 'pong') return true
+
+  if (!allowRecovery || recoveryAttempt >= MAX_RECOVERY_ATTEMPTS) {
+    return false
+  }
+
+  console.warn('[USM db] ping timed out, attempting offscreen recovery', recoveryAttempt + 1)
+  try {
+    if (await chrome.offscreen.hasDocument()) {
+      await chrome.offscreen.closeDocument()
+    }
+  } catch (err) {
+    console.warn('[USM db] closeDocument failed during recovery', err)
+  }
+
+  resetOffscreenReady()
+  try {
+    await ensureOffscreen()
+  } catch (err) {
+    console.warn('[USM db] offscreen recreation failed', err)
+    return false
+  }
+
+  return pingOffscreen(timeoutMs, recoveryAttempt + 1, allowRecovery)
 }
 
 async function send<T>(request: DbRequest): Promise<T> {

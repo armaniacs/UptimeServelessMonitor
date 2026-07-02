@@ -42,11 +42,11 @@ Scenario: 監視サイクル開始時に ping 確認が行われる
 
 ## 受け入れ基準
 
-- [ ] `db.ping` メッセージタイプが SW ↔ Offscreen ↔ Worker 間のプロトコルに追加されている（`src/offscreen/protocol.ts`）
-- [ ] ping がタイムアウトした場合、既存 Offscreen Document を `closeDocument()` してから再作成する
-- [ ] `runMonitoringCycle` 冒頭で ping 確認が行われる
-- [ ] ping のタイムアウト値が妥当な範囲で設定されている（dig-findings.md 未解決の疑問3: 具体的な間隔・タイムアウト値は実装時に決定）
-- [ ] 既存の `sendToOffscreen` リトライ機構と併用し、二重に保護される
+- [x] `db.ping` メッセージタイプが SW ↔ Offscreen ↔ Worker 間のプロトコルに追加されている（`src/offscreen/protocol.ts`）
+- [x] ping がタイムアウトした場合、既存 Offscreen Document を `closeDocument()` してから再作成する
+- [x] `runMonitoringCycle` 冒頭で ping 確認が行われる
+- [x] ping のタイムアウト値が妥当な範囲で設定されている（ping: 5秒、通常送信: 10秒、最大回復試行: 3回）
+- [x] 既存の `sendToOffscreen` リトライ機構と併用し、二重に保護される
 
 ## テスト戦略（t_wadaスタイル）
 
@@ -98,6 +98,6 @@ grep -n "hasDocument\|createDocument\|closeDocument" src/db/sqlite-client.ts
 
 ## Definition of Done
 
-- [ ] 全BDDシナリオが自動テストとして実装されパスする
-- [ ] Worker クラッシュシミュレーションのテストがパスする
-- [ ] `pbi/00-pbi-index.md` 更新済み
+- [x] 全BDDシナリオが自動テストとして実装されパスする
+- [x] Worker クラッシュシミュレーションのテストがパスする
+- [x] `pbi/00-pbi-index.md` 更新済み

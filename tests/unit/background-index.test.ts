@@ -21,23 +21,27 @@ const DEFAULT_SETTINGS: AppSettings = {
   retention_mode: 'extended',
 }
 
-vi.mock('@/db/sqlite-client', () => ({
-  sqliteClient: {
-    monitorsGetAll: () => Promise.resolve([...monitors]),
-    heartbeatsAdd: (h: Omit<Heartbeat, 'id'>) => {
-      const hb = { ...h, id: heartbeats.length + 1 }
-      heartbeats.push(hb)
-      return Promise.resolve(hb)
+vi.mock('@/db/sqlite-client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/db/sqlite-client')>()
+  return {
+    ...actual,
+    sqliteClient: {
+      monitorsGetAll: () => Promise.resolve([...monitors]),
+      heartbeatsAdd: (h: Omit<Heartbeat, 'id'>) => {
+        const hb = { ...h, id: heartbeats.length + 1 }
+        heartbeats.push(hb)
+        return Promise.resolve(hb)
+      },
+      heartbeatsRecent: (monitorId: number, limit: number) =>
+        Promise.resolve(mockHeartbeatsRecent(heartbeats, monitorId, limit)),
+      maintenancesGetAll: () => Promise.resolve([...maintenances]),
+      heartbeatsRollup: () => Promise.resolve(),
+      dbTcpRename: () => Promise.resolve(0),
     },
-    heartbeatsRecent: (monitorId: number, limit: number) =>
-      Promise.resolve(mockHeartbeatsRecent(heartbeats, monitorId, limit)),
-    maintenancesGetAll: () => Promise.resolve([...maintenances]),
-    heartbeatsRollup: () => Promise.resolve(),
-    dbTcpRename: () => Promise.resolve(0),
-  },
-  resetOffscreenReady: () => {},
-  ensureOffscreen: () => Promise.resolve(),
-}))
+    resetOffscreenReady: () => {},
+    ensureOffscreen: () => Promise.resolve(),
+  }
+})
 
 const mockRunMigrationIfNeeded = vi.fn(() => Promise.resolve('already-done'))
 vi.mock('@/db/migration', () => ({
@@ -111,7 +115,12 @@ function buildChromeMock() {
         addListener: vi.fn(),
       },
       getURL: vi.fn((path: string) => `chrome-extension://test/${path}`),
-      sendMessage: vi.fn(() => Promise.resolve()),
+      sendMessage: vi.fn((msg: any) => {
+        if (msg?.request?.type === 'db.ping') {
+          return Promise.resolve({ ok: true, data: 'pong' })
+        }
+        return Promise.resolve()
+      }),
     },
     alarms: {
       create: vi.fn(),
@@ -159,6 +168,7 @@ function buildChromeMock() {
     offscreen: {
       hasDocument: vi.fn(() => Promise.resolve(false)),
       createDocument: vi.fn(() => Promise.resolve()),
+      closeDocument: vi.fn(() => Promise.resolve()),
       Reason: { WORKERS: 'WORKERS' },
     },
   }
@@ -193,6 +203,28 @@ describe('background/index service worker', () => {
 
   it('インストール時に 1分間隔のアラームを作成する', async () => {
     expect(chrome.alarms.create).toHaveBeenCalledWith('usm-tick', { periodInMinutes: 1 })
+  })
+
+  it('監視サイクル開始時に Offscreen ping が成功する', async () => {
+    monitors.push({ id: 1, name: 'A', type: 'http', url: 'https://a.com', hash_mode: 'path', interval_sec: 60, active: true })
+    await triggerAlarm()
+    const { checkHttp } = await import('@/background/monitor')
+    expect(checkHttp).toHaveBeenCalledWith('https://a.com', 10_000)
+  })
+
+  it('Offscreen ping が失敗すると監視サイクルをスキップする', async () => {
+    monitors.push({ id: 1, name: 'A', type: 'http', url: 'https://a.com', hash_mode: 'path', interval_sec: 60, active: true })
+
+    vi.spyOn(chrome.runtime, 'sendMessage').mockImplementation((msg: any) => {
+      if (msg?.request?.type === 'db.ping') {
+        return new Promise(() => {}) // never resolves → ping timeout
+      }
+      return Promise.resolve()
+    })
+
+    await triggerAlarm()
+    const { checkHttp } = await import('@/background/monitor')
+    expect(checkHttp).not.toHaveBeenCalled()
   })
 
   it('run-now メッセージで監視サイクルを実行する', async () => {

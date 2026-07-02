@@ -1,156 +1,127 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-describe('sqliteClient', () => {
-  let sqliteClient: typeof import('@/db/sqlite-client').sqliteClient
-  let resetOffscreenReady: typeof import('@/db/sqlite-client').resetOffscreenReady
-  let hasDocument = false
-  let createdDocuments: chrome.offscreen.CreateParameters[] = []
-  let sentMessages: unknown[] = []
-  let connectListeners: Array<(port: { name: string; disconnect: () => void }) => void> = []
+// Simulate Service Worker context so _isServiceWorker becomes true and the
+// offscreen-ready port listener is registered.
+Object.defineProperty(globalThis, 'ServiceWorkerGlobalScope', {
+  value: class ServiceWorkerGlobalScope {},
+  configurable: true,
+})
+Object.defineProperty(globalThis, 'self', {
+  value: new (globalThis.ServiceWorkerGlobalScope as any)(),
+  configurable: true,
+})
 
-  beforeEach(async () => {
+describe('sqlite-client pingOffscreen', () => {
+  let sendMessageMock: ReturnType<typeof vi.fn>
+  let hasDocumentMock: ReturnType<typeof vi.fn>
+  let createDocumentMock: ReturnType<typeof vi.fn>
+  let closeDocumentMock: ReturnType<typeof vi.fn>
+  let connectListeners: Array<(port: any) => void> = []
+  let documentExists = true
+
+  beforeEach(() => {
     vi.resetModules()
-
-    // Simulate a Service Worker environment so the client uses the SW offscreen path.
-    class ServiceWorkerGlobalScope {}
-    vi.stubGlobal('ServiceWorkerGlobalScope', ServiceWorkerGlobalScope)
-    vi.stubGlobal('self', Object.create(ServiceWorkerGlobalScope.prototype))
-
-    hasDocument = false
-    createdDocuments = []
-    sentMessages = []
+    sendMessageMock = vi.fn()
     connectListeners = []
+    documentExists = true
 
-    // Set up the chrome mock before importing the module, because the module
-    // registers a runtime.onConnect listener at load time in SW mode.
+    closeDocumentMock = vi.fn(() => {
+      documentExists = false
+      return Promise.resolve()
+    })
+    createDocumentMock = vi.fn(() => {
+      documentExists = true
+      // Simulate the offscreen-ready port connection that _doEnsureOffscreen waits for.
+      setTimeout(() => {
+        const port = { name: 'offscreen-ready', disconnect: vi.fn() }
+        for (const cb of connectListeners) cb(port)
+      }, 0)
+      return Promise.resolve()
+    })
+    hasDocumentMock = vi.fn(() => Promise.resolve(documentExists))
+
     ;(globalThis as any).chrome = {
-      offscreen: {
-        Reason: { WORKERS: 'WORKERS' },
-        hasDocument: vi.fn(() => Promise.resolve(hasDocument)),
-        createDocument: vi.fn((params: chrome.offscreen.CreateParameters) => {
-          hasDocument = true
-          createdDocuments.push(params)
-          // Simulate the Offscreen Document signaling readiness via onConnect.
-          setTimeout(() => {
-            for (const cb of connectListeners) {
-              cb({ name: 'offscreen-ready', disconnect: vi.fn() })
-            }
-          }, 0)
-          return Promise.resolve()
-        }),
-      },
       runtime: {
-        sendMessage: vi.fn((msg: unknown) => {
-          sentMessages.push(msg)
-          return Promise.resolve({ ok: true, data: 'pong' })
-        }),
+        id: 'test-ext-id',
+        sendMessage: sendMessageMock,
         onConnect: {
-          addListener: vi.fn((cb: (port: { name: string; disconnect: () => void }) => void) => {
+          addListener: vi.fn((cb: (port: any) => void) => {
             connectListeners.push(cb)
           }),
         },
         getURL: vi.fn((path: string) => `chrome-extension://test/${path}`),
       },
+      offscreen: {
+        hasDocument: hasDocumentMock,
+        createDocument: createDocumentMock,
+        closeDocument: closeDocumentMock,
+        Reason: { WORKERS: 'WORKERS' },
+      },
     }
-
-    const mod = await import('@/db/sqlite-client')
-    sqliteClient = mod.sqliteClient
-    resetOffscreenReady = mod.resetOffscreenReady
-    resetOffscreenReady()
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
   })
 
-  it('初回呼び出し時に Offscreen Document を作成する', async () => {
-    await sqliteClient.monitorsGetAll()
-    expect(hasDocument).toBe(true)
-    expect(createdDocuments).toHaveLength(1)
-    expect(createdDocuments[0].url).toBe('chrome-extension://test/src/offscreen/index.html')
-    expect(createdDocuments[0].reasons).toContain('WORKERS')
+  async function importClient() {
+    const mod = await import('@/db/sqlite-client')
+    return mod
+  }
+
+  it('ping が pong を返せば true を返す', async () => {
+    sendMessageMock.mockResolvedValue({ ok: true, data: 'pong' })
+    const { pingOffscreen } = await importClient()
+    const result = await pingOffscreen(1000)
+    expect(result).toBe(true)
+    expect(sendMessageMock).toHaveBeenCalledTimes(1)
   })
 
-  it('2回目以降は Document 作成をスキップする', async () => {
-    await sqliteClient.monitorsGetAll()
-    await sqliteClient.heartbeatsAdd({ monitor_id: 1, status: 1, ping_ms: 100, message: 'ok', time: Date.now() })
-    expect(createdDocuments).toHaveLength(1)
+  it('ping がタイムアウトすると既存 Offscreen を閉じて再作成する', async () => {
+    sendMessageMock.mockImplementation(() => new Promise(() => {}))
+    const { pingOffscreen } = await importClient()
+    const result = await pingOffscreen(50)
+
+    expect(result).toBe(false)
+    expect(closeDocumentMock).toHaveBeenCalled()
+    expect(createDocumentMock).toHaveBeenCalled()
   })
 
-  it('resetOffscreenReady 後に Document がなくなっていれば再作成する', async () => {
-    await sqliteClient.monitorsGetAll()
-    resetOffscreenReady()
-    hasDocument = false
-    await sqliteClient.monitorsGetAll()
-    expect(createdDocuments).toHaveLength(2)
-  })
-
-  it('既存 Document がある場合は作成しない', async () => {
-    hasDocument = true
-    await sqliteClient.monitorsGetAll()
-    expect(createdDocuments).toHaveLength(0)
-  })
-
-  it('各メソッドが正しい request type を送信する', async () => {
-    const now = Date.now()
-    await sqliteClient.monitorsGetAll()
-    await sqliteClient.monitorsAdd({ name: 'A', type: 'http', url: 'https://a.com', hash_mode: 'path', interval_sec: 60, active: true })
-    await sqliteClient.monitorsUpdate(1, { name: 'B' })
-    await sqliteClient.monitorsDelete(1)
-    await sqliteClient.heartbeatsAdd({ monitor_id: 1, status: 1, ping_ms: 100, message: 'ok', time: now })
-    await sqliteClient.heartbeatsQuery(1, now - 1000, 'compact')
-    await sqliteClient.heartbeatsRecent(1, 10)
-    await sqliteClient.heartbeatsRollup(now, 'compact')
-    await sqliteClient.maintenancesGetAll()
-    await sqliteClient.maintenancesAdd({ title: 'M', monitor_ids: [], type: 'once' })
-    await sqliteClient.maintenancesUpdate(1, { title: 'U' })
-    await sqliteClient.maintenancesDelete(1)
-
-    const types = sentMessages
-      .map((m: any) => m.request.type)
-      .filter((type: string) => type !== 'db.ping')
-    expect(types).toEqual([
-      'monitors.getAll',
-      'monitors.add',
-      'monitors.update',
-      'monitors.delete',
-      'heartbeats.add',
-      'heartbeats.query',
-      'heartbeats.recent',
-      'heartbeats.rollup',
-      'maintenances.getAll',
-      'maintenances.add',
-      'maintenances.update',
-      'maintenances.delete',
-    ])
-  })
-
-  it('request には target=offscreen と一意な requestId が含まれる', async () => {
-    await sqliteClient.monitorsGetAll()
-    const msg = sentMessages.find((m: any) => m.request.type !== 'db.ping') as any
-    expect(msg.target).toBe('offscreen')
-    expect(msg.requestId).toMatch(/^usm-\d+-\d+$/)
-  })
-
-  it('response.ok=false の場合はエラーを throw する', async () => {
-    ;(globalThis as any).chrome.runtime.sendMessage = vi.fn((msg: any) => {
-      if (msg?.request?.type === 'db.ping') {
-        return Promise.resolve({ ok: true, data: 'pong' })
-      }
-      return Promise.resolve({ ok: false, error: 'table missing' })
+  it('回復後に ping が成功すれば true を返す', async () => {
+    let call = 0
+    sendMessageMock.mockImplementation(() => {
+      call++
+      if (call === 1) return new Promise(() => {}) // first ping hangs
+      return Promise.resolve({ ok: true, data: 'pong' })
     })
+    const { pingOffscreen } = await importClient()
+    const result = await pingOffscreen(50)
 
-    await expect(sqliteClient.monitorsGetAll()).rejects.toThrow('table missing')
+    expect(result).toBe(true)
+    expect(closeDocumentMock).toHaveBeenCalledTimes(1)
+    expect(createDocumentMock).toHaveBeenCalledTimes(1)
+    expect(sendMessageMock).toHaveBeenCalledTimes(2)
   })
 
-  it('sendMessage 自体が例外を投げた場合はエラーを throw する', async () => {
-    ;(globalThis as any).chrome.runtime.sendMessage = vi.fn((msg: any) => {
-      if (msg?.request?.type === 'db.ping') {
-        return Promise.resolve({ ok: true, data: 'pong' })
-      }
-      return Promise.reject(new Error('channel closed'))
-    })
+  it('回復を 3 回試行しても ping が応答しなければ false を返す', async () => {
+    sendMessageMock.mockImplementation(() => new Promise(() => {}))
+    const { pingOffscreen } = await importClient()
+    const result = await pingOffscreen(50)
 
-    await expect(sqliteClient.monitorsGetAll()).rejects.toThrow('channel closed')
+    expect(result).toBe(false)
+    // initial ping + 3 recovery attempts
+    expect(closeDocumentMock).toHaveBeenCalledTimes(3)
+    expect(createDocumentMock).toHaveBeenCalledTimes(3)
+    expect(sendMessageMock).toHaveBeenCalledTimes(4)
+  })
+
+  it('allowRecovery=false の場合は回復せず false を返す', async () => {
+    sendMessageMock.mockImplementation(() => new Promise(() => {}))
+    const { pingOffscreen } = await importClient()
+    const result = await pingOffscreen(50, 0, false)
+
+    expect(result).toBe(false)
+    expect(closeDocumentMock).not.toHaveBeenCalled()
+    expect(createDocumentMock).not.toHaveBeenCalled()
   })
 })

@@ -1,4 +1,4 @@
-import { sqliteClient as db, resetOffscreenReady, ensureOffscreen } from '@/db/sqlite-client'
+import { sqliteClient as db, resetOffscreenReady, ensureOffscreen, pingOffscreen } from '@/db/sqlite-client'
 import { runMigrationIfNeeded } from '@/db/migration'
 import { checkHttp, checkDns, checkHttpPort, checkKeyword, checkJsonQuery, checkWebSocket } from './monitor'
 import { checkWithRetry } from './retry'
@@ -125,6 +125,12 @@ async function runIfCooledDown(): Promise<void> {
 }
 
 async function runMonitoringCycle(): Promise<void> {
+  const pingOk = await pingOffscreen()
+  if (!pingOk) {
+    console.warn('[USM] Offscreen ping failed; skipping monitoring cycle')
+    return
+  }
+
   await chrome.storage.session.set({ lastRunAt: Date.now() })
   const monitors = await db.monitorsGetAll()
   const activeMonitors = monitors.filter(m => m.active)
