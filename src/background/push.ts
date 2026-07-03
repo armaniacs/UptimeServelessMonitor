@@ -7,12 +7,12 @@ import type { Monitor, AppSettings } from '@/shared/types'
 
 export async function handlePushHeartbeat(token: string): Promise<void> {
   if (!isValidPushToken(token)) {
-    console.warn('[USM] invalid push token format')
+    console.warn('[USM] push rejected')
     return
   }
 
   if (await recordAndCheckRateLimit(token)) {
-    console.warn('[USM] push heartbeat rate limited')
+    console.warn('[USM] push rejected')
     return
   }
 
@@ -26,7 +26,7 @@ export async function handlePushHeartbeat(token: string): Promise<void> {
   )
 
   if (!monitor) {
-    console.warn('[USM] invalid push token')
+    console.warn('[USM] push rejected')
     return
   }
 

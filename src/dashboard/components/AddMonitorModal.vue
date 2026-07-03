@@ -253,30 +253,7 @@ function submit() {
             :placeholder="t('addMonitor_maxResponsePlaceholder')"
           />
         </div>
-        <div class="flex gap-2 items-center">
-          <label for="monitor-hash-mode" class="text-sm text-gray-400 w-24">ハッシュ粒度</label>
-          <select
-            id="monitor-hash-mode"
-            v-model="hashMode"
-            class="flex-1 bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none"
-          >
-            <option value="path">path (フルURL)</option>
-            <option value="fqdn">fqdn (ホスト名)</option>
-            <option value="domain">domain (ドメイン)</option>
-          </select>
-        </div>
-        <div class="flex gap-2 items-center">
-          <label for="monitor-max-response" class="text-sm text-gray-400 w-24">最大応答 (ms)</label>
-          <input
-            id="monitor-max-response"
-            v-model.number="maxResponseMs"
-            type="number"
-            min="0"
-            step="100"
-            placeholder="0 = 無制限"
-            class="flex-1 bg-gray-800 text-white rounded-lg px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-green-500"
-          />
-        </div>
+
         <p v-if="error" class="text-red-400 text-xs">{{ error }}</p>
       </div>
 

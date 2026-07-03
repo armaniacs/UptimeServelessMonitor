@@ -1,6 +1,6 @@
 # USM PBI インデックス
 
-最終更新: 2026-07-02（PBI は各リポジトリに配置）
+最終更新: 2026-07-03（PBI は各リポジトリに配置）
 
 ---
 
@@ -59,6 +59,12 @@
 | 37 | [fix-initdb-monitoring-cycle-race](2026-07-02-37-fix-initdb-monitoring-cycle-race.md) | initDb() 完了前の監視サイクル実行を防ぐ | 🔨 | ⭐⭐ |
 | 38 | [feat-i18n-status-notification](2026-07-03-38-feat-i18n-status-notification.md) | ステータスページと通知文言の i18n 化 | 🔨 | ⭐⭐ |
 | 39 | [fix-http-port-url-validation](2026-07-03-39-fix-http-port-url-validation.md) | HTTP-PORT モニターの URL バリデーション強化 | 🔨 | ⭐ |
+| 40 | [fix-offscreen-recovery-latency](2026-07-03-40-fix-offscreen-recovery-latency.md) | Offscreen Document 回復レイテンシ改善 | 📋 | ⭐⭐⭐ |
+| 41 | [refactor-worker-handle-command-pattern](2026-07-03-41-refactor-worker-handle-command-pattern.md) | worker.ts handle() の Command パターン化 | 📋 | ⭐⭐⭐ |
+| 42 | [fix-push-timing-side-channel](2026-07-03-42-fix-push-timing-side-channel.md) | onMessageExternal タイミングサイドチャネル修正 | 📋 | ⭐ |
+| 43 | [optimize-ush-batch-post](2026-07-03-43-optimize-ush-batch-post.md) | USH レポートのバッチ POST 化 | 📋 | ⭐⭐ |
+| 44 | [optimize-push-token-db-filter](2026-07-03-44-optimize-push-token-db-filter.md) | Push トークン照合の DB 層フィルタリング | 📋 | ⭐ |
+| 45 | [fix-remaining-i18n-strings](2026-07-03-45-fix-remaining-i18n-strings.md) | 未翻訳文字列の i18n 対応 | 📋 | ⭐ |
 
 **難易度: ⭐=小（〜半日）、⭐⭐=中（1日）、⭐⭐⭐=大（2日以上 or 不確実性あり）**
 
@@ -66,33 +72,56 @@
 
 ## 進捗サマリー
 
-- **完了**: 01〜10、12、14〜39 → **38件 / 39件**
+- **完了**: 01〜10、12、14〜39 → **38件 / 45件**
 - **実現不可・Close**: 11（SSL証明書） → **1件**
-- **未着手**: なし
+- **未着手**: 40〜45 → **6件**
 - **テスト数**: 360件 / 43ファイル（2026-07-03時点）
 
 ---
 
 ## 残タスクの推奨実装順序
 
-check-0_5_0 レビュー（`plans/2026-07-01-2145-review-check-0_5_0.md`）+ 深掘り調査（`plans/dig-findings.md`）により、未対応 High 指摘 6件を PBI-29〜34 として作成。PBI-29・30 完了。残り 4件が v1.0 リリース条件。優先順位は dig-findings.md の決定事項6に従う:
+### v1.0 リリース条件（すべて完了）
+
+check-0_5_0 レビュー（`plans/2026-07-01-2145-review-check-0_5_0.md`）+ 深掘り調査（`plans/dig-findings.md`）により、未対応 High 指摘 6件を PBI-29〜34 として作成。すべて完了:
 
 1. ~~**PBI-29**: Push セキュリティ多層防御（リリースブロッカー、最優先）~~ ✅ 完了
 2. ~~**PBI-30**: TCP → http-port リネーム~~ ✅ 完了
 3. ~~**PBI-31**: プライバシーポリシー~~ ✅ 完了
-4. **PBI-32**: i18n（方式決定が必要、着手前に vue-i18n vs chrome.i18n を確定）
+4. ~~**PBI-32**: i18n（chrome.i18n 方式を採用）~~ ✅ 完了
 5. ~~**PBI-33**: アクセシビリティ（フォームラベル）~~ ✅ 完了
 6. ~~**PBI-34**: Offscreen Document 回復機構~~ ✅ 完了
 
-### PBI-30 実装時のレビューから追加された技術負債
+### PBI-30 実装時のレビューから追加された技術負債（すべて完了）
+
 PBI-30 のコードレビューで判明した既存の技術負債を PBI-35〜37 として追加。すべて対応済み:
 
 - ~~**PBI-35**: HTTP Port モニターの IPv6 アドレス解析修正（小）~~ ✅ 完了
 - ~~**PBI-36**: SQLite Worker リクエストの直列化（中）~~ ✅ 完了
 - ~~**PBI-37**: initDb() 完了前の監視サイクル実行を防ぐ（中）~~ ✅ 完了
 
-### スパイク先行が必要
-PBI-32（i18n）は方式決定（vue-i18n vs chrome.i18n）をプロトタイプで検証してから着手すること。
+### Checking Team レビュー（22名）から追加された改善タスク
+
+2026-07-03 の Checking Team レビューで判明した High/Medium 指摘を PBI-40〜45 として追加:
+
+**High（アーキテクチャレベル）**:
+- **PBI-40**: Offscreen Document 回復レイテンシ改善（⭐⭐⭐）— 共有 Promise 集約、grace period リトライ
+- **PBI-41**: worker.ts handle() の Command パターン化（⭐⭐⭐）— 単一責任原則の適用
+
+**Medium（最適化・セキュリティ）**:
+- **PBI-42**: onMessageExternal タイミングサイドチャネル修正（⭐）— 応答タイミングの均一化
+- **PBI-43**: USH レポートのバッチ POST 化（⭐⭐）— コスト97%削減
+- **PBI-44**: Push トークン照合の DB 層フィルタリング（⭐）— 全モニター走査の排除
+- **PBI-45**: 未翻訳文字列の i18n 対応（⭐）— ProbeLog/ResponseTimeChart/HeartbeatBar/App.vue
+
+### 推奨実装順序
+
+1. **PBI-45**: 未翻訳文字列の i18n 対応（小、即完了）
+2. **PBI-42**: タイミングサイドチャネル修正（小、セキュリティ強化）
+3. **PBI-44**: Push トークン DB フィルタリング（小、パフォーマンス改善）
+4. **PBI-43**: USH バッチ POST 化（中、コスト最適化）
+5. **PBI-40**: Offscreen 回復レイテンシ改善（大、アーキテクチャ改善）
+6. **PBI-41**: worker.ts Command パターン化（大、保守性向上）
 
 ---
 

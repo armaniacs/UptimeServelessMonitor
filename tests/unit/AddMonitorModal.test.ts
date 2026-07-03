@@ -256,6 +256,13 @@ describe('AddMonitorModal', () => {
     expect(wrapper.find('#monitor-keyword').exists()).toBe(true)
   })
 
+  it('重複した id 属性を持つ要素がない', () => {
+    const wrapper = mountModal()
+    const ids = wrapper.findAll('[id]').map(el => el.attributes('id'))
+    const uniqueIds = new Set(ids)
+    expect(uniqueIds.size).toBe(ids.length)
+  })
+
   it('json_query タイプの入力欄にラベルがある', async () => {
     const wrapper = mountModal()
     await findBtn(wrapper, 'JSON_QUERY').trigger('click')

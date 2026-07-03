@@ -116,6 +116,27 @@ describe('recordAndCheckRateLimit', () => {
     expect(await recordAndCheckRateLimit('key-a')).toBe(false)
   })
 
+  it('同時アクセスでヒットが損失しない（TOCTOU耐性）', async () => {
+    const { recordAndCheckRateLimit } = await import('@/background/rate-limiter')
+
+    // Fire 4 concurrent calls for the same unknown key.
+    // The TOCTOU bug would cause both to see an empty cache and create
+    // separate arrays, losing one hit. This test verifies all 4 hits stick.
+    const results = await Promise.all([
+      recordAndCheckRateLimit('toctou-key'),
+      recordAndCheckRateLimit('toctou-key'),
+      recordAndCheckRateLimit('toctou-key'),
+      recordAndCheckRateLimit('toctou-key'),
+    ])
+    expect(results.every(r => r === false)).toBe(true)
+
+    // Exhaust remaining capacity: 4 + 56 = 60
+    for (let i = 0; i < 56; i++) {
+      await recordAndCheckRateLimit('toctou-key')
+    }
+    expect(await recordAndCheckRateLimit('toctou-key')).toBe(true)
+  })
+
   it('キー数の上限を超えると最古のキーが削除される', async () => {
     const { recordAndCheckRateLimit } = await import('@/background/rate-limiter')
 

@@ -16,6 +16,7 @@ export function parseImportJson(json: string): ImportData {
   if (typeof parsed !== 'object' || parsed === null) throw new Error('無効なファイル形式です')
   const obj = parsed as Record<string, unknown>
   if (!('schema' in obj)) throw new Error('schema フィールドがありません')
+  if (obj.schema !== '1') throw new Error(`未対応の schema バージョンです: ${String(obj.schema)}`)
   if (!('monitors' in obj) || !Array.isArray(obj['monitors'])) throw new Error('monitors フィールドが不正です')
 
   const monitors = (obj['monitors'] as Monitor[]).map(({ id: _id, ...rest }) => ({

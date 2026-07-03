@@ -85,7 +85,7 @@ describe('handlePushHeartbeat', () => {
     await handlePushHeartbeat('invalid-token')
 
     expect(heartbeats).toHaveLength(0)
-    expect(warnSpy).toHaveBeenCalledWith('[USM] invalid push token format')
+    expect(warnSpy).toHaveBeenCalledWith('[USM] push rejected')
     warnSpy.mockRestore()
   })
 
@@ -97,7 +97,7 @@ describe('handlePushHeartbeat', () => {
     await handlePushHeartbeat(VALID_TOKEN)
 
     expect(heartbeats.find(h => h.monitor_id === id)).toBeUndefined()
-    expect(warnSpy).toHaveBeenCalledWith('[USM] invalid push token')
+    expect(warnSpy).toHaveBeenCalledWith('[USM] push rejected')
     warnSpy.mockRestore()
   })
 
@@ -112,7 +112,7 @@ describe('handlePushHeartbeat', () => {
 
     expect(recordAndCheckRateLimit).toHaveBeenCalledWith(VALID_TOKEN)
     expect(heartbeats).toHaveLength(0)
-    expect(warnSpy).toHaveBeenCalledWith('[USM] push heartbeat rate limited')
+    expect(warnSpy).toHaveBeenCalledWith('[USM] push rejected')
     warnSpy.mockRestore()
   })
 
