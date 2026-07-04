@@ -60,7 +60,7 @@
 | 38 | [feat-i18n-status-notification](2026-07-03-38-feat-i18n-status-notification.md) | ステータスページと通知文言の i18n 化 | 🔨 | ⭐⭐ |
 | 39 | [fix-http-port-url-validation](2026-07-03-39-fix-http-port-url-validation.md) | HTTP-PORT モニターの URL バリデーション強化 | 🔨 | ⭐ |
 | 40 | [fix-offscreen-recovery-latency](2026-07-03-40-fix-offscreen-recovery-latency.md) | Offscreen Document 回復レイテンシ改善 | ✅ | ⭐⭐⭐ |
-| 41 | [refactor-worker-handle-command-pattern](2026-07-03-41-refactor-worker-handle-command-pattern.md) | worker.ts handle() の Command パターン化 | 📋 | ⭐⭐⭐ |
+| 41 | [refactor-worker-handle-command-pattern](2026-07-03-41-refactor-worker-handle-command-pattern.md) | worker.ts handle() の Command パターン化 | ✅ | ⭐⭐⭐ |
 | 42 | [fix-push-timing-side-channel](2026-07-03-42-fix-push-timing-side-channel.md) | onMessageExternal タイミングサイドチャネル修正 | ✅ | ⭐ |
 | 43 | [optimize-ush-batch-post](2026-07-03-43-optimize-ush-batch-post.md) | USH レポートのバッチ POST 化 | ✅ | ⭐⭐ |
 | 44 | [optimize-push-token-db-filter](2026-07-03-44-optimize-push-token-db-filter.md) | Push トークン照合の DB 層フィルタリング | ✅ | ⭐ |
@@ -72,9 +72,9 @@
 
 ## 進捗サマリー
 
-- **完了**: 01〜10、12、14〜31、33、35〜40、42〜45 → **44件 / 45件**
+- **完了**: 01〜10、12、14〜31、33、35〜45 → **45件 / 45件**
 - **実現不可・Close**: 11（SSL証明書） → **1件**
-- **未着手**: 41 → **1件**
+- **未着手**: なし → **0件**
 - **テスト数**: 364件 / 44ファイル（2026-07-04時点）
 
 ---
@@ -105,8 +105,8 @@ PBI-30 のコードレビューで判明した既存の技術負債を PBI-35〜
 2026-07-03 の Checking Team レビューで判明した High/Medium 指摘を PBI-40〜45 として追加:
 
 **High（アーキテクチャレベル）**:
-- **PBI-40**: Offscreen Document 回復レイテンシ改善（⭐⭐⭐）— 共有 Promise 集約、grace period リトライ
-- **PBI-41**: worker.ts handle() の Command パターン化（⭐⭐⭐）— 単一責任原則の適用
+- ~~**PBI-40**: Offscreen Document 回復レイテンシ改善（⭐⭐⭐）— 共有 Promise 集約、grace period リトライ~~ ✅ 完了
+- ~~**PBI-41**: worker.ts handle() の Command パターン化（⭐⭐⭐）— 単一責任原則の適用~~ ✅ 完了
 
 **Medium（最適化・セキュリティ）**:
 - **PBI-42**: onMessageExternal タイミングサイドチャネル修正（⭐）— 応答タイミングの均一化
@@ -116,12 +116,12 @@ PBI-30 のコードレビューで判明した既存の技術負債を PBI-35〜
 
 ### 推奨実装順序
 
-1. **PBI-45**: 未翻訳文字列の i18n 対応（小、即完了）
-2. **PBI-42**: タイミングサイドチャネル修正（小、セキュリティ強化）
-3. **PBI-44**: Push トークン DB フィルタリング（小、パフォーマンス改善）
-4. **PBI-43**: USH バッチ POST 化（中、コスト最適化）
-5. **PBI-40**: Offscreen 回復レイテンシ改善（大、アーキテクチャ改善）
-6. **PBI-41**: worker.ts Command パターン化（大、保守性向上）
+1. ~~**PBI-45**: 未翻訳文字列の i18n 対応（小、即完了）~~ ✅ 完了
+2. ~~**PBI-42**: タイミングサイドチャネル修正（小、セキュリティ強化）~~ ✅ 完了
+3. ~~**PBI-44**: Push トークン DB フィルタリング（小、パフォーマンス改善）~~ ✅ 完了
+4. ~~**PBI-43**: USH バッチ POST 化（中、コスト最適化）~~ ✅ 完了
+5. ~~**PBI-40**: Offscreen 回復レイテンシ改善（大、アーキテクチャ改善）~~ ✅ 完了
+6. ~~**PBI-41**: worker.ts Command パターン化（大、保守性向上）~~ ✅ 完了
 
 ---
 
