@@ -36,6 +36,10 @@ vi.mock('@/db/sqlite-client', async (importOriginal) => {
     ...actual,
     sqliteClient: {
       monitorsGetAll: () => Promise.resolve([...monitors]),
+      monitorsGetByPushToken: (token: string) => {
+        const found = monitors.find(m => m.push_token === token && m.active && m.id != null)
+        return Promise.resolve(found ?? null)
+      },
       heartbeatsAdd: (h: Omit<Heartbeat, 'id'>) => {
         const hb = { ...h, id: heartbeats.length + 1 }
         heartbeats.push(hb)
@@ -71,7 +75,7 @@ vi.mock('@/background/retry', () => ({
 }))
 
 vi.mock('@/background/reporter', () => ({
-  sendReport: vi.fn(() => Promise.resolve()),
+  sendBatchReport: vi.fn(() => Promise.resolve()),
 }))
 
 vi.mock('@/background/badge', () => ({
@@ -336,9 +340,9 @@ describe('background/index service worker', () => {
     expect(heartbeats[0].message).toContain('response too slow')
   })
 
-  it('USH 設定がある場合は sendReport を呼ぶ', async () => {
+  it('USH 設定がある場合は sendBatchReport を呼ぶ', async () => {
     const { getSettings } = await import('@/shared/settings')
-    const { sendReport } = await import('@/background/reporter')
+    const { sendBatchReport } = await import('@/background/reporter')
     vi.mocked(getSettings).mockResolvedValueOnce({ ...DEFAULT_SETTINGS, ush: { endpoint: 'https://ush.example.com', api_key: 'k' } })
 
     monitors.push({ id: 1, name: 'A', type: 'http', url: 'https://a.com', hash_mode: 'path', interval_sec: 60, active: true })
@@ -346,7 +350,7 @@ describe('background/index service worker', () => {
     await triggerAlarm()
 
 
-    expect(sendReport).toHaveBeenCalled()
+    expect(sendBatchReport).toHaveBeenCalled()
   })
 
   it('DOWN → UP の遷移で復旧通知を作成する', async () => {
@@ -560,7 +564,7 @@ describe('background/index service worker', () => {
     expect(sendResponse).toHaveBeenCalledWith({ ok: true })
   })
 
-  it('無効な形式の Push トークンでも { ok: true } を返す', async () => {
+  it('無効な形式の Push トークンでも { ok: true } を返す（非同期パス経由）', async () => {
     const { handlePushHeartbeat } = await import('@/background/push')
     const sendResponse = vi.fn()
 
@@ -570,7 +574,9 @@ describe('background/index service worker', () => {
     }
     await new Promise(resolve => setTimeout(resolve, 10))
 
-    expect(handlePushHeartbeat).not.toHaveBeenCalled()
+    // handlePushHeartbeat is called (async path) but internally rejects the invalid token.
+    // This prevents timing side-channel attacks from distinguishing valid/invalid token formats.
+    expect(handlePushHeartbeat).toHaveBeenCalledWith('not-a-uuid')
     expect(sendResponse).toHaveBeenCalledWith({ ok: true })
   })
 })

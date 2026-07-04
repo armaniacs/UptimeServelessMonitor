@@ -2,9 +2,8 @@ import { sqliteClient as db, resetOffscreenReady, ensureOffscreen, pingOffscreen
 import { runMigrationIfNeeded } from '@/db/migration'
 import { checkHttp, checkDns, checkHttpPort, checkKeyword, checkJsonQuery, checkWebSocket } from './monitor'
 import { checkWithRetry } from './retry'
-import { sendReport } from './reporter'
+import { sendBatchReport, type ReportEntry } from './reporter'
 import { updateBadge } from './badge'
-import { isValidPushToken } from '@/shared/types'
 import { isRecovery, shouldNotify } from './notification'
 import { isInMaintenance } from './maintenance'
 import { handlePushHeartbeat, checkPushTimeout } from './push'
@@ -87,7 +86,9 @@ chrome.runtime.onConnect.addListener((port) => {
 
 // 外部ページからのPush受信（Dead Man's Switch）
 chrome.runtime.onMessageExternal.addListener((msg, _sender, sendResponse) => {
-  if (msg?.type === 'push' && typeof msg.token === 'string' && isValidPushToken(msg.token)) {
+  if (msg?.type === 'push' && typeof msg.token === 'string') {
+    // Always route through the async handler so response timing does not
+    // reveal whether the token format is valid (timing side-channel defense).
     void handlePushHeartbeat(msg.token).then(() => {
       sendResponse({ ok: true })
     })
@@ -153,7 +154,24 @@ async function runMonitoringCycle(): Promise<void> {
   const monitors = await db.monitorsGetAll()
   const activeMonitors = monitors.filter(m => m.active)
   const settings = await getSettings()
-  await Promise.allSettled(activeMonitors.map(m => runMonitor(m, settings)))
+
+  const results = await Promise.allSettled(
+    activeMonitors.map(m => runMonitor(m, settings))
+  )
+
+  // Collect report entries for batch USH sending
+  const reportEntries: ReportEntry[] = []
+  for (const result of results) {
+    if (result.status === 'fulfilled' && result.value) {
+      reportEntries.push(result.value)
+    }
+  }
+
+  // Send all results in a single batch POST
+  if (settings.ush && reportEntries.length > 0) {
+    await sendBatchReport(settings.ush, reportEntries, 'usm')
+  }
+
   await db.heartbeatsRollup(Date.now(), settings.retention_mode)
   await updateBadge()
 }
@@ -176,19 +194,19 @@ function parseHostPort(url: string): { host: string; port: number } {
   return { host: url, port: 80 }
 }
 
-async function runMonitor(monitor: Monitor, settings: AppSettings): Promise<void> {
+async function runMonitor(monitor: Monitor, settings: AppSettings): Promise<ReportEntry | null> {
   const now = Date.now()
 
   if (monitor.type === 'push') {
     await checkPushTimeout(monitor, settings, now, notifyIfChanged)
-    return
+    return null
   }
 
   let checker: () => ReturnType<typeof checkHttp>
   if (monitor.type === 'dns') {
     if (!settings.doh_enabled) {
       await db.heartbeatsAdd({ monitor_id: monitor.id!, status: 0, ping_ms: 0, message: 'DoH disabled', time: now })
-      return
+      return null
     }
     checker = () => checkDns(monitor.url, settings.doh_provider, 5_000)
   } else if (monitor.type === 'http-port' || monitor.type === 'tcp') {
@@ -223,9 +241,7 @@ async function runMonitor(monitor: Monitor, settings: AppSettings): Promise<void
 
   await notifyIfChanged(monitor, result.status, settings)
 
-  if (settings.ush) {
-    await sendReport(settings.ush, monitor, { ...heartbeat, id: undefined }, 'usm')
-  }
+  return { monitor, heartbeat }
 }
 
 async function notifyIfChanged(monitor: Monitor, newStatus: 0 | 1, settings: AppSettings): Promise<void> {
