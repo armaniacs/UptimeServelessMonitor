@@ -1,0 +1,27 @@
+title: Uptime Serverless Monitor
+description: Chrome 拡張で動作するブラウザベースの Web サービス死活監視ツール
+baseurl: /UptimeServelessMonitor
+url: https://yaar.github.io
+theme: minima
+
+header_pages:
+  - index.md
+  - installation.md
+  - usage.md
+  - monitor-types.md
+  - faq.md
+  - development.md
+
+collections:
+  docs:
+    output: true
+    permalink: /:name/
+
+plugins:
+  - jekyll-feed
+  - jekyll-sitemap
+
+markdown: kramdown
+kramdown:
+  input: GFM
+  hard_wrap: false
