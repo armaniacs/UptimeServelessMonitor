@@ -59,12 +59,12 @@
 | 37 | [fix-initdb-monitoring-cycle-race](2026-07-02-37-fix-initdb-monitoring-cycle-race.md) | initDb() 完了前の監視サイクル実行を防ぐ | 🔨 | ⭐⭐ |
 | 38 | [feat-i18n-status-notification](2026-07-03-38-feat-i18n-status-notification.md) | ステータスページと通知文言の i18n 化 | 🔨 | ⭐⭐ |
 | 39 | [fix-http-port-url-validation](2026-07-03-39-fix-http-port-url-validation.md) | HTTP-PORT モニターの URL バリデーション強化 | 🔨 | ⭐ |
-| 40 | [fix-offscreen-recovery-latency](2026-07-03-40-fix-offscreen-recovery-latency.md) | Offscreen Document 回復レイテンシ改善 | 📋 | ⭐⭐⭐ |
+| 40 | [fix-offscreen-recovery-latency](2026-07-03-40-fix-offscreen-recovery-latency.md) | Offscreen Document 回復レイテンシ改善 | ✅ | ⭐⭐⭐ |
 | 41 | [refactor-worker-handle-command-pattern](2026-07-03-41-refactor-worker-handle-command-pattern.md) | worker.ts handle() の Command パターン化 | 📋 | ⭐⭐⭐ |
-| 42 | [fix-push-timing-side-channel](2026-07-03-42-fix-push-timing-side-channel.md) | onMessageExternal タイミングサイドチャネル修正 | 📋 | ⭐ |
-| 43 | [optimize-ush-batch-post](2026-07-03-43-optimize-ush-batch-post.md) | USH レポートのバッチ POST 化 | 📋 | ⭐⭐ |
-| 44 | [optimize-push-token-db-filter](2026-07-03-44-optimize-push-token-db-filter.md) | Push トークン照合の DB 層フィルタリング | 📋 | ⭐ |
-| 45 | [fix-remaining-i18n-strings](2026-07-03-45-fix-remaining-i18n-strings.md) | 未翻訳文字列の i18n 対応 | 📋 | ⭐ |
+| 42 | [fix-push-timing-side-channel](2026-07-03-42-fix-push-timing-side-channel.md) | onMessageExternal タイミングサイドチャネル修正 | ✅ | ⭐ |
+| 43 | [optimize-ush-batch-post](2026-07-03-43-optimize-ush-batch-post.md) | USH レポートのバッチ POST 化 | ✅ | ⭐⭐ |
+| 44 | [optimize-push-token-db-filter](2026-07-03-44-optimize-push-token-db-filter.md) | Push トークン照合の DB 層フィルタリング | ✅ | ⭐ |
+| 45 | [fix-remaining-i18n-strings](2026-07-03-45-fix-remaining-i18n-strings.md) | 未翻訳文字列の i18n 対応 | ✅ | ⭐ |
 
 **難易度: ⭐=小（〜半日）、⭐⭐=中（1日）、⭐⭐⭐=大（2日以上 or 不確実性あり）**
 
@@ -72,10 +72,10 @@
 
 ## 進捗サマリー
 
-- **完了**: 01〜10、12、14〜31、33、35〜39 → **41件 / 45件**
+- **完了**: 01〜10、12、14〜31、33、35〜40、42〜45 → **44件 / 45件**
 - **実現不可・Close**: 11（SSL証明書） → **1件**
-- **未着手**: 40〜45 → **6件**
-- **テスト数**: 360件 / 43ファイル（2026-07-03時点）
+- **未着手**: 41 → **1件**
+- **テスト数**: 364件 / 44ファイル（2026-07-04時点）
 
 ---
 
