@@ -155,11 +155,6 @@
 
   "responseTimeChart_noData": { "message": "計測データなし" },
 
-  "notification_downTitle": { "message": "USM DOWN アラート" },
-  "notification_downBody": { "message": "$1 がダウンしました: $2" },
-  "notification_recoveryTitle": { "message": "USM 回復通知" },
-  "notification_recoveryBody": { "message": "$1 が回復しました" },
-
   "status_title": { "message": "Uptime Serverless Monitor" },
   "status_loading": { "message": "読み込み中..." },
   "status_noMonitors": { "message": "監視対象がありません" },
@@ -170,6 +165,13 @@
   "status_down": { "message": "● DOWN" },
   "status_uptime24h": { "message": "稼働率 (24h)" },
   "status_autoRefresh": { "message": "30秒ごとに自動更新" },
+
+  "heartbeatBar_daysAgo": { "message": "90日前" },
+  "heartbeatBar_uptime": { "message": "% 稼働率" },
+  "heartbeatBar_today": { "message": "今日" },
+
+  "app_back": { "message": "← 戻る" },
+  "app_settings": { "message": "設定" },
 
   "notification_downTitle": { "message": "🔴 $1 がダウンしました" },
   "notification_downBody": { "message": "$1 がダウンしています" },

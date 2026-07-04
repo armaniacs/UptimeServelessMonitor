@@ -13,6 +13,7 @@ import {
 import 'chartjs-adapter-date-fns'
 import type { Heartbeat } from '@/shared/types'
 import { buildChartData } from '../response-chart-logic'
+import { t } from '@/shared/i18n'
 
 Chart.register(LineController, LineElement, PointElement, LinearScale, TimeScale, Tooltip, Filler)
 
@@ -83,6 +84,6 @@ watch(() => [props.heartbeats, props.lineWidth], buildChart, { deep: false })
       :height="tall ? undefined : 100"
       :class="tall ? 'w-full h-full' : ''"
     />
-    <p v-else class="text-xs text-gray-600 text-center py-4">計測データなし</p>
+    <p v-else class="text-xs text-gray-600 text-center py-4">{{ t('responseTimeChart_noData') }}</p>
   </div>
 </template>

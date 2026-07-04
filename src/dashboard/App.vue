@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import MonitorList from './components/MonitorList.vue'
 import SettingsPanel from './components/SettingsPanel.vue'
+import { t } from '@/shared/i18n'
 
 const showSettings = ref(false)
 </script>
@@ -14,7 +15,7 @@ const showSettings = ref(false)
         class="text-sm text-gray-400 hover:text-white transition"
         @click="showSettings = !showSettings"
       >
-        {{ showSettings ? '← 戻る' : '設定' }}
+        {{ showSettings ? t('app_back') : t('app_settings') }}
       </button>
     </header>
 

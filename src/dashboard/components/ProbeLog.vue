@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import type { Heartbeat } from '@/shared/types'
 import { computeStats } from '../stats-logic'
+import { t } from '@/shared/i18n'
 import StatsSummary from './StatsSummary.vue'
 import ResponseTimeChart from './ResponseTimeChart.vue'
 
@@ -46,12 +47,12 @@ function formatTime(ts: number): string {
         class="flex-1 py-1 text-xs rounded transition"
         :class="activeTab === 'chart' ? 'bg-gray-700 text-white' : 'text-gray-500 hover:text-gray-300'"
         @click="activeTab = 'chart'"
-      >レスポンスタイム</button>
+      >{{ t('probeLog_responseTimeTab') }}</button>
       <button
         class="flex-1 py-1 text-xs rounded transition"
         :class="activeTab === 'log' ? 'bg-gray-700 text-white' : 'text-gray-500 hover:text-gray-300'"
         @click="activeTab = 'log'"
-      >Probe Log</button>
+      >{{ t('probeLog_logTab') }}</button>
     </div>
 
     <!-- チャートタブ -->
@@ -62,7 +63,7 @@ function formatTime(ts: number): string {
     <!-- ログタブ -->
     <template v-else>
       <div v-if="logs.length === 0" class="flex-1 flex items-center justify-center text-gray-600 text-sm">
-        まだデータがありません
+        {{ t('probeLog_noData') }}
       </div>
       <div v-else class="flex-1 overflow-y-auto space-y-px font-mono text-xs">
         <div

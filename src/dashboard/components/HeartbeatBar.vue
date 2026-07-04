@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { Heartbeat } from '@/shared/types'
 import { computeSlots, computeUptime } from '../heartbeat-bar-logic'
+import { t } from '@/shared/i18n'
 
 const props = defineProps<{
   heartbeats: Heartbeat[]
@@ -27,9 +28,9 @@ const uptime = computed(() => computeUptime(slots.value))
       />
     </div>
     <div class="flex justify-between text-xs text-gray-500">
-      <span>90 days ago</span>
-      <span v-if="uptime !== null" class="text-gray-400">{{ uptime }}% uptime</span>
-      <span>Today</span>
+      <span>{{ t('heartbeatBar_daysAgo') }}</span>
+      <span v-if="uptime !== null" class="text-gray-400">{{ uptime }}{{ t('heartbeatBar_uptime') }}</span>
+      <span>{{ t('heartbeatBar_today') }}</span>
     </div>
   </div>
 </template>
