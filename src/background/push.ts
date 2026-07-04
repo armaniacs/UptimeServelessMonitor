@@ -16,16 +16,9 @@ export async function handlePushHeartbeat(token: string): Promise<void> {
     return
   }
 
-  const monitors = await db.monitorsGetAll()
-  const monitor = monitors.find(m =>
-    m.type === 'push' &&
-    m.active &&
-    m.id != null &&
-    m.push_token &&
-    timingSafeEqual(m.push_token, token)
-  )
+  const monitor = await db.monitorsGetByPushToken(token)
 
-  if (!monitor) {
+  if (!monitor || !monitor.push_token || !timingSafeEqual(monitor.push_token, token)) {
     console.warn('[USM] push rejected')
     return
   }

@@ -2,6 +2,7 @@ import type { Monitor, Heartbeat, Maintenance, RetentionMode } from '@/shared/ty
 
 export type DbRequest =
   | { type: 'monitors.getAll' }
+  | { type: 'monitors.getByPushToken'; token: string }
   | { type: 'monitors.add'; payload: Omit<Monitor, 'id'> }
   | { type: 'monitors.update'; id: number; payload: Partial<Monitor> }
   | { type: 'monitors.delete'; id: number }

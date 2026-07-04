@@ -4,6 +4,7 @@ import type { DexieDump } from '@/offscreen/protocol'
 export interface DbInterface {
   // monitors
   monitorsGetAll(): Promise<Monitor[]>
+  monitorsGetByPushToken(token: string): Promise<Monitor | null>
   monitorsAdd(monitor: Omit<Monitor, 'id'>): Promise<Monitor>
   monitorsUpdate(id: number, patch: Partial<Monitor>): Promise<void>
   monitorsDelete(id: number): Promise<void>

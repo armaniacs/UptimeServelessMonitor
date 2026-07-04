@@ -252,6 +252,14 @@ export async function handle(req: DbRequest): Promise<DbResponse> {
         return { ok: true, data: (rows ?? []).map(rowToMonitor) }
       }
 
+      case 'monitors.getByPushToken': {
+        const rows = await db.run(
+          'SELECT * FROM monitors WHERE push_token = ? AND active = 1 LIMIT 1',
+          [req.token]
+        )
+        return { ok: true, data: rows?.[0] ? rowToMonitor(rows[0]) : null }
+      }
+
       case 'monitors.add': {
         const m = req.payload
         const columns = MONITOR_COLUMNS.join(',')

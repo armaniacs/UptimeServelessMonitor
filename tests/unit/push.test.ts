@@ -15,6 +15,10 @@ let rateLimited = false
 vi.mock('@/db/sqlite-client', () => ({
   sqliteClient: {
     monitorsGetAll: () => Promise.resolve([...monitors]),
+    monitorsGetByPushToken: (token: string) => {
+      const found = monitors.find(m => m.push_token === token && m.active && m.id != null)
+      return Promise.resolve(found ?? null)
+    },
     heartbeatsAdd: (h: Omit<Heartbeat, 'id'>) => {
       const hb = { ...h, id: nextHeartbeatId++ }
       heartbeats.push(hb)
