@@ -130,6 +130,32 @@ let _reqCounter = 0
 const DEFAULT_SEND_TIMEOUT_MS = 10_000
 const PING_TIMEOUT_MS = 5_000
 const MAX_RECOVERY_ATTEMPTS = 3
+const GRACE_PERIOD_MS = 1_000
+
+// Shared recovery promise to prevent N concurrent timeouts from triggering
+// N separate Offscreen recreations. All concurrent callers wait for the same
+// recovery operation.
+let _recoveryPromise: Promise<void> | null = null
+
+async function recoverOffscreen(): Promise<void> {
+  if (_recoveryPromise) return _recoveryPromise
+  _recoveryPromise = (async () => {
+    try {
+      if (await chrome.offscreen.hasDocument()) {
+        await chrome.offscreen.closeDocument()
+      }
+    } catch (err) {
+      console.warn('[USM db] closeDocument failed during recovery', err)
+    }
+    resetOffscreenReady()
+    await ensureOffscreen()
+  })()
+  try {
+    await _recoveryPromise
+  } finally {
+    _recoveryPromise = null
+  }
+}
 
 async function sendToOffscreenWithTimeout<T>(
   request: DbRequest,
@@ -178,6 +204,11 @@ async function sendToOffscreen<T>(request: DbRequest, attempt = 0): Promise<T> {
  * Sends a lightweight ping to the Offscreen Worker and attempts to recover
  * (close + recreate the Offscreen Document) when the ping times out.
  *
+ * Recovery flow:
+ * 1. Ping times out → wait GRACE_PERIOD_MS (1s) → retry ping (handles transient congestion)
+ * 2. If still failing → shared recoverOffscreen() (prevents N concurrent recreations)
+ * 3. After MAX_RECOVERY_ATTEMPTS failures → record to chrome.storage.session
+ *
  * Recovery is only performed in the Service Worker by default. Extension pages
  * rely on the SW's ensure-offscreen path instead. Tests can opt into recovery
  * via `allowRecovery`.
@@ -190,24 +221,37 @@ export async function pingOffscreen(
   allowRecovery = _isServiceWorker,
 ): Promise<boolean> {
   const response = await sendToOffscreenWithTimeout<string>({ type: 'db.ping' }, timeoutMs)
-  if (response?.ok && response.data === 'pong') return true
+  if (response?.ok && response.data === 'pong') {
+    // Ping succeeded — clear any recorded failure count
+    if (_isServiceWorker) {
+      await chrome.storage.session.set({ offscreenRecoveryFailures: 0 }).catch(() => {})
+    }
+    return true
+  }
 
   if (!allowRecovery || recoveryAttempt >= MAX_RECOVERY_ATTEMPTS) {
+    // Record persistent failure
+    if (_isServiceWorker && recoveryAttempt >= MAX_RECOVERY_ATTEMPTS) {
+      const data = await chrome.storage.session.get('offscreenRecoveryFailures') as Record<string, number>
+      const count = (data.offscreenRecoveryFailures ?? 0) + 1
+      await chrome.storage.session.set({ offscreenRecoveryFailures: count }).catch(() => {})
+      console.warn(`[USM db] offscreen recovery failed ${count} consecutive time(s)`)
+    }
     return false
   }
 
-  console.warn('[USM db] ping timed out, attempting offscreen recovery', recoveryAttempt + 1)
-  try {
-    if (await chrome.offscreen.hasDocument()) {
-      await chrome.offscreen.closeDocument()
-    }
-  } catch (err) {
-    console.warn('[USM db] closeDocument failed during recovery', err)
+  // Grace period: wait before destructive recovery to handle transient congestion
+  if (recoveryAttempt === 0) {
+    console.warn('[USM db] ping timed out, waiting grace period before recovery')
+    await new Promise(resolve => setTimeout(resolve, GRACE_PERIOD_MS))
+    const retry = await sendToOffscreenWithTimeout<string>({ type: 'db.ping' }, timeoutMs)
+    if (retry?.ok && retry.data === 'pong') return true
   }
 
-  resetOffscreenReady()
+  console.warn('[USM db] ping timed out, attempting offscreen recovery', recoveryAttempt + 1)
+
   try {
-    await ensureOffscreen()
+    await recoverOffscreen()
   } catch (err) {
     console.warn('[USM db] offscreen recreation failed', err)
     return false
@@ -229,6 +273,7 @@ async function send<T>(request: DbRequest): Promise<T> {
 
 export const sqliteClient: DbInterface = {
   monitorsGetAll: () => send<Monitor[]>({ type: 'monitors.getAll' }),
+  monitorsGetByPushToken: (token) => send<Monitor | null>({ type: 'monitors.getByPushToken', token }),
   monitorsAdd: (monitor) => send<Monitor>({ type: 'monitors.add', payload: monitor }),
   monitorsUpdate: (id, patch) => send<void>({ type: 'monitors.update', id, payload: patch }),
   monitorsDelete: (id) => send<void>({ type: 'monitors.delete', id }),

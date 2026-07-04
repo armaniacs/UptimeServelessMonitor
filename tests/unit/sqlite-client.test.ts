@@ -51,6 +51,12 @@ describe('sqlite-client pingOffscreen', () => {
         },
         getURL: vi.fn((path: string) => `chrome-extension://test/${path}`),
       },
+      storage: {
+        session: {
+          get: vi.fn(() => Promise.resolve({})),
+          set: vi.fn(() => Promise.resolve()),
+        },
+      },
       offscreen: {
         hasDocument: hasDocumentMock,
         createDocument: createDocumentMock,
@@ -98,8 +104,9 @@ describe('sqlite-client pingOffscreen', () => {
     const result = await pingOffscreen(50)
 
     expect(result).toBe(true)
-    expect(closeDocumentMock).toHaveBeenCalledTimes(1)
-    expect(createDocumentMock).toHaveBeenCalledTimes(1)
+    // Grace period retry succeeds before recovery is needed
+    expect(closeDocumentMock).toHaveBeenCalledTimes(0)
+    expect(createDocumentMock).toHaveBeenCalledTimes(0)
     expect(sendMessageMock).toHaveBeenCalledTimes(2)
   })
 
@@ -109,10 +116,10 @@ describe('sqlite-client pingOffscreen', () => {
     const result = await pingOffscreen(50)
 
     expect(result).toBe(false)
-    // initial ping + 3 recovery attempts
+    // initial ping + grace period retry + 3 recovery pings = 5
     expect(closeDocumentMock).toHaveBeenCalledTimes(3)
     expect(createDocumentMock).toHaveBeenCalledTimes(3)
-    expect(sendMessageMock).toHaveBeenCalledTimes(4)
+    expect(sendMessageMock).toHaveBeenCalledTimes(5)
   })
 
   it('allowRecovery=false の場合は回復せず false を返す', async () => {
